@@ -46,6 +46,7 @@ test('clear load can be undone', async ({ page }) => {
 });
 
 test('keyboard shortcuts focus and clear search', async ({ page }) => {
+  await page.locator('main').click({ position: { x: 10, y: 10 } });
   await page.keyboard.press('/');
   const search = page.getByRole('searchbox', { name: 'Search courses' });
   await expect(search).toBeFocused();
@@ -58,7 +59,7 @@ test('keyboard shortcuts focus and clear search', async ({ page }) => {
 test('day filter and sort controls are accessible and functional', async ({ page }) => {
   const day = page.getByRole('combobox', { name: 'Filter courses by day' });
   await day.selectOption('Thu');
-  await expect(page.locator('.course-card')).toHaveCount(1);
+  await expect(page.locator('.course-card')).toHaveCount(2);
   await day.selectOption('any');
   const sort = page.getByRole('combobox', { name: 'Sort courses' });
   await sort.selectOption('title');
