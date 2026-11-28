@@ -33,3 +33,7 @@ Use this checklist before merging or presenting the Course Load Planner. Automat
 ## Data / expectations
 - [ ] Confirm illustrative course offerings, rooms, sections and times are clearly identified as sample data.
 - [ ] Confirm the standard unit-load setting matches the assignment requirements.
+
+## Performance review
+- [ ] Verify search and view toggles do not trigger unnecessary schedule/conflict recomputation (memoized derived state).
+- [ ] Check browser responsiveness with a larger course catalog before release; this sample dataset is small.
