@@ -640,6 +640,41 @@ ol {
   margin-bottom: var(--space-5);
 }
 
+.catalog-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.catalog-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.catalog-select select {
+  min-height: 40px;
+  max-width: 170px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.catalog-select:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+
 .search {
   display: flex;
   align-items: center;
@@ -1388,6 +1423,20 @@ ol {
 
   .search {
     width: 100%;
+  }
+
+  .catalog-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .catalog-select {
+    justify-content: space-between;
+    min-width: 0;
+  }
+
+  .catalog-select select {
+    max-width: 100%;
   }
 
   /* 16px keeps iOS Safari from zooming the page when the field is focused. */
