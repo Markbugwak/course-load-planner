@@ -1556,13 +1556,26 @@ ol {
 
 @media (max-width: 420px) {
   .nav {
+    min-width: 0;
     flex-wrap: wrap;
+    column-gap: 8px;
     row-gap: 4px;
     padding-block: 8px;
   }
 
+  .wordmark {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
   .nav nav {
-    gap: var(--space-3);
+    min-width: 0;
+    flex: 0 1 auto;
+    gap: 8px;
+  }
+
+  .nav nav a {
+    white-space: nowrap;
   }
 
   .course-card {
