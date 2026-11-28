@@ -898,6 +898,14 @@ ol {
   margin-bottom: var(--space-5);
 }
 
+/* Which course set is on screen, and how much of it is real. */
+.catalog-note {
+  margin: calc(var(--space-3) * -1) 0 var(--space-4);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
 .catalog-controls {
   display: flex;
   align-items: center;
@@ -2322,7 +2330,7 @@ ol {
 
   .catalog-controls {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   }
 
   .catalog-select {

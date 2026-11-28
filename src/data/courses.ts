@@ -94,3 +94,116 @@ export const courses: Course[] = [
     meeting: { days: ['Mon'], start: 15 * 60, end: 17 * 60, room: 'Gle605' },
   },
 ];
+
+/**
+ * Third Year, First Semester of the official curriculum — the eight subjects on
+ * that term's row of the sheet, worth 20 lecture and 4 laboratory units.
+ *
+ * Codes, titles and units are the official ones, and units are the sheet's
+ * unit column, not its hours column. Meeting times, rooms and
+ * sections are not published on the curriculum sheet, so they are invented
+ * here; they are chosen so the planner has something real to exercise, namely a
+ * 24-unit term that crosses the 18-unit standard and two genuine overlaps:
+ *
+ *   CPE381  Wed 13:00-16:00  overlaps  CPEPE361  Mon/Wed 13:00-14:30
+ *   ES038   Thu 08:00-11:00  overlaps  CPE335    Tue/Thu 09:30-11:00
+ */
+export const thirdYearFirstSem: Course[] = [
+  {
+    id: 'cpe331',
+    code: 'CPE331',
+    title: 'Data and Digital Communications',
+    units: 3,
+    section: 'CPE 3A',
+    meeting: { days: ['Mon', 'Wed'], start: 8 * 60, end: 9 * 60 + 30, room: 'TL-301' },
+  },
+  {
+    id: 'cpe333',
+    code: 'CPE333',
+    title: 'Basic Occupational Safety and Health',
+    units: 3,
+    section: 'CPE 3A',
+    meeting: { days: ['Fri'], start: 13 * 60, end: 16 * 60, room: 'TL-201' },
+  },
+  {
+    id: 'cpe335',
+    code: 'CPE335',
+    title: 'Feedback and Control Systems',
+    units: 3,
+    section: 'CPE 3A',
+    meeting: { days: ['Tue', 'Thu'], start: 9 * 60 + 30, end: 11 * 60, room: 'TL-305' },
+  },
+  {
+    id: 'cpe361',
+    code: 'CPE361',
+    title: 'Logic Circuits and Design',
+    units: 4,
+    section: 'CPE 3A',
+    meeting: { days: ['Mon', 'Wed'], start: 10 * 60, end: 12 * 60, room: 'CPE Lab 1' },
+  },
+  {
+    id: 'cpe363',
+    code: 'CPE363',
+    title: 'Software Design',
+    units: 4,
+    section: 'CPE 3A',
+    meeting: { days: ['Tue', 'Thu'], start: 13 * 60, end: 15 * 60, room: 'CPE Lab 3' },
+  },
+  {
+    id: 'cpe381',
+    code: 'CPE381',
+    title: 'Computer Engineering Drafting and Design',
+    /* 3 lab hours but only 1 lab unit on the sheet — hours and units differ for
+       every lab subject, which is easy to get wrong. */
+    units: 1,
+    section: 'CPE 3A',
+    meeting: { days: ['Wed'], start: 13 * 60, end: 16 * 60, room: 'Drafting Room' },
+  },
+  {
+    id: 'cpepe361',
+    code: 'CPEPE361',
+    title: 'Track Course 1',
+    units: 3,
+    section: 'CPE 3A',
+    meeting: { days: ['Mon', 'Wed'], start: 13 * 60, end: 14 * 60 + 30, room: 'CPE Lab 2' },
+  },
+  {
+    id: 'es038',
+    code: 'ES038',
+    title: 'Technopreneurship',
+    units: 3,
+    section: 'CPE 3A',
+    meeting: { days: ['Thu'], start: 8 * 60, end: 11 * 60, room: 'TL-102' },
+  },
+];
+
+export interface Catalog {
+  id: string;
+  label: string;
+  /** Where the data came from, shown under the selector. */
+  note: string;
+  courses: Course[];
+}
+
+/**
+ * The planner shows one catalog at a time. The lecture-deck lab set is first
+ * and is the default; the real curriculum term follows, for testing against a
+ * load whose codes, titles and units all come from the official sheet.
+ */
+export const catalogs: Catalog[] = [
+  {
+    id: 'lab',
+    label: 'Finals lab set',
+    note: 'The courses from the final lecture deck, plus three added later.',
+    courses,
+  },
+  {
+    id: '3-1',
+    label: '3rd Year · 1st Semester',
+    note: 'Official curriculum term. Meeting times and rooms are illustrative.',
+    courses: thirdYearFirstSem,
+  },
+];
+
+/** Every course across every catalog, for the server page to render cards for. */
+export const allCatalogCourses: Course[] = catalogs.flatMap((catalog) => catalog.courses);

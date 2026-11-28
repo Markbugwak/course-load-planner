@@ -66,6 +66,14 @@ or newer. `package.json` declares this in `engines`. Browser tests require Playw
 - **Official curriculum.** `/curriculum` lists all 69 subjects by year and
   semester with lecture and laboratory units, prerequisites and co-requisites,
   per-term totals, and the elective track options.
+- **Two course sets.** A *Term* selector switches between the four-course finals
+  lab set (the default, and what the exam asks the page to render) and the
+  official **3rd Year · 1st Semester** term — eight real subjects worth 24 units.
+  The term exists because the lab set totals 12 units against an 18-unit
+  standard, so the *full* and *over* load states were otherwise unreachable. Its
+  codes, titles and units come from the curriculum sheet and are cross-checked
+  against `src/data/curriculum.ts`; its meeting times and rooms are invented, and
+  include two deliberate overlaps so clash detection has something to find.
 - **Course list.** Each card shows code, title, units, meeting days and time, room and section.
 - **Add and remove.** Each card toggles independently between **Add to plan** and **In your plan**
   with a secondary **Remove**. Units added to the plan show as a plain `+3 units` label. Buttons
@@ -204,7 +212,7 @@ npm run smoke
 npm run test:e2e
 ```
 
-The GitHub Actions **Quality gate** also runs the production smoke and Playwright browser tests. `npm run check` runs 101 logic checks covering time formatting, overlap and back-to-back rules, clash listing, unit totals, load status (empty / under / full / over), week layout and lane assignment, search matching, the persisted store (hydration, idempotence, persistence on every change, undo merging, corrupt storage), the card-slotting invariant the planner relies on, and every unit total on the official curriculum sheet. `npm run smoke` adds 19 HTTP checks against a running production server, including that `prefers-reduced-motion` still disables all animation in the shipped stylesheet.
+The GitHub Actions **Quality gate** also runs the production smoke and Playwright browser tests. `npm run check` runs 125 logic checks covering time formatting, overlap and back-to-back rules, clash listing, unit totals, load status (empty / under / full / over), week layout and lane assignment, search matching, the persisted store (hydration, idempotence, persistence on every change, undo merging, corrupt storage), the card-slotting invariant the planner relies on, every unit total on the official curriculum sheet, and agreement between the planner's third-year catalog and that sheet. `npm run smoke` adds 22 HTTP checks against a running production server, including that `prefers-reduced-motion` still disables all animation in the shipped stylesheet.
 
 Browser tests cover enrollment and dropping, clash detection, search, reload persistence, and clear/undo flows. There is no component test runner in the project and no lint configuration; `npm run typecheck` covers types.
 
@@ -229,6 +237,7 @@ reads `BASE_PATH` and only applies it when it is set, so local development is un
 | Requirement | Where |
 | --- | --- |
 | Four unique course objects | `src/data/courses.ts`: `c1`–`c4`, matching the final lab slide |
+| Four cards on load | The lab set is `catalogs[0]`, so only those four mount; the term's subjects are absent from the server HTML |
 | Server Component page | `src/app/courses/page.tsx`, no `'use client'` directive |
 | Rendered with `.map()` and stable keys | `src/app/courses/page.tsx`, `key={course.id}` |
 | Props passed per card | `code`, `title`, `units` (plus `id`, `section`, `meeting`) |

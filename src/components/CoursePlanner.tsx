@@ -1,7 +1,7 @@
 'use client';
 
 import { Children, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Course } from '@/data/courses';
+import type { Catalog, Course } from '@/data/courses';
 import { clearLoad, getLastAction, restoreLoad, useStudyLoad } from '@/lib/enrollment';
 import { WEEKDAYS, buildWeek, countClashes, findConflicts, listClashes, summarize } from '@/lib/schedule';
 import { matchesQuery } from '@/lib/search';
@@ -14,7 +14,7 @@ import StudyLoadBar, { type PlannerPanel } from './StudyLoadBar';
 import WeekSchedule from './WeekSchedule';
 
 export interface CoursePlannerProps {
-  courses: Course[];
+  catalogs: Catalog[];
   /**
    * The `<CourseCard>` elements the server page already rendered with `.map()`.
    * The planner is a view controller: it decides which of them to show and in
@@ -27,7 +27,12 @@ type View = 'all' | 'enrolled';
 type DayFilter = 'any' | 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat';
 type SortOrder = 'code' | 'title' | 'units' | 'time';
 
-export default function CoursePlanner({ courses, children }: CoursePlannerProps) {
+export default function CoursePlanner({ catalogs, children }: CoursePlannerProps) {
+  /** Which catalog is on screen. The first is the lecture-deck lab set; the
+   *  rest are real curriculum terms for testing heavier loads. */
+  const [catalogId, setCatalogId] = useState(catalogs[0].id);
+  const catalog = catalogs.find((entry) => entry.id === catalogId) ?? catalogs[0];
+  const courses = catalog.courses;
   const [query, setQuery] = useState('');
   const [view, setView] = useState<View>('all');
   const [dayFilter, setDayFilter] = useState<DayFilter>('any');
@@ -64,8 +69,9 @@ export default function CoursePlanner({ courses, children }: CoursePlannerProps)
 
   const cards = useMemo(() => {
     const rendered = Children.toArray(children);
-    return new Map(courses.map((course, index) => [course.id, rendered[index]]));
-  }, [children, courses]);
+    const every = catalogs.flatMap((entry) => entry.courses);
+    return new Map(every.map((course, index) => [course.id, rendered[index]]));
+  }, [children, catalogs]);
 
   const byId = useMemo(() => new Map(courses.map((course) => [course.id, course])), [courses]);
   const offeredDays = useMemo(
@@ -87,6 +93,13 @@ export default function CoursePlanner({ courses, children }: CoursePlannerProps)
       return a.code.localeCompare(b.code);
     });
   }, [view, filtered, ids, sortOrder]);
+
+  const handleCatalog = (next: string) => {
+    setCatalogId(next);
+    setQuery('');
+    setDayFilter('any');
+    setView('all');
+  };
 
   const handleClear = () => {
     setCleared(new Set(ids));
@@ -167,9 +180,25 @@ export default function CoursePlanner({ courses, children }: CoursePlannerProps)
               </p>
             </div>
 
+            <p className="catalog-note">{catalog.note}</p>
+
             <div className="tools">
               <SearchField value={query} onChange={setQuery} />
               <div className="catalog-controls">
+                <label className="catalog-select">
+                  <span>Term</span>
+                  <select
+                    value={catalogId}
+                    onChange={(event) => handleCatalog(event.target.value)}
+                    aria-label="Choose which course set to plan"
+                  >
+                    {catalogs.map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        {entry.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <label className="catalog-select">
                   <span>Day</span>
                   <select

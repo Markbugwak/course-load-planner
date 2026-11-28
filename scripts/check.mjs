@@ -342,6 +342,60 @@ check('getConflicts aliases findConflicts', schedule.getConflicts(courses, new S
 check('getGridRange empty load uses the 08:00–17:00 floor', schedule.getGridRange(courses, new Set()), { start: 480, end: 1020 });
 check('courseSwatch is stable for a code', schedule.courseSwatch('CPE361'), schedule.courseSwatch('CPE361'));
 check('courseSwatch differs across codes', schedule.courseSwatch('CPE361').bar !== schedule.courseSwatch('ES085').bar || schedule.courseSwatch('CPE361').fill !== schedule.courseSwatch('ES085').fill, true);
+/* --- planner catalogs ---------------------------------------------------- *
+ * The planner can switch between the lecture-deck lab set and a real curriculum
+ * term. The lab set has grown to seven subjects and now totals 22 units, so it
+ * crosses the 18-unit standard on its own; the term is still worth having
+ * because its codes, titles and units all come from the official sheet rather
+ * than the lecture deck.
+ * ------------------------------------------------------------------------ */
+const { thirdYearFirstSem, catalogs, allCatalogCourses } = await import('../src/data/courses.ts');
+
+check('the default catalog is the lab set', catalogs[0].id, 'lab');
+check('the default catalog is the whole lab set', catalogs[0].courses.length, courses.length);
+check('third year first semester has the eight subjects on the sheet', thirdYearFirstSem.length, 8);
+check('third year first semester totals 24 units', thirdYearFirstSem.reduce((n, c) => n + c.units, 0), 24);
+check('that term crosses the 18-unit standard, so overload is reachable',
+  schedule.loadStatus(thirdYearFirstSem.reduce((n, c) => n + c.units, 0), STANDARD_LOAD_UNITS).level, 'over');
+check('the lab set now crosses the standard load on its own too',
+  schedule.loadStatus(courses.reduce((n, c) => n + c.units, 0), STANDARD_LOAD_UNITS).level, 'over');
+
+const termIds = new Set(thirdYearFirstSem.map((c) => c.id));
+check('every term subject has a unique id', termIds.size, thirdYearFirstSem.length);
+check('catalog ids never collide', new Set(allCatalogCourses.map((c) => c.id)).size, allCatalogCourses.length);
+/* Three codes appear in both sets -- CPE331, CPE361, CPE363 -- but each carries
+ * its own id, section and meeting time, so they stay distinct cards. */
+check('the term shares exactly three codes with the lab set',
+  courses.filter((c) => thirdYearFirstSem.some((t) => t.code === c.code)).map((c) => c.code).sort(),
+  ['CPE331', 'CPE361', 'CPE363']);
+
+// Two deliberate overlaps: CPE381/CPEPE361 on Wednesday, ES038/CPE335 on Thursday.
+const allTerm = new Set(termIds);
+const termClashes = schedule.listClashes(thirdYearFirstSem, allTerm).map((c) => [c.a.code, c.b.code].sort().join('+')).sort();
+check('enrolling the whole term surfaces exactly the two intended clashes', termClashes,
+  ['CPE335+ES038', 'CPE381+CPEPE361']);
+check('back-to-back classes in the term are not flagged',
+  schedule.listClashes(thirdYearFirstSem, new Set(['cpe361', 'cpepe361'])).length, 0);
+/* Two modules carry third-year data, so they can disagree. They did: CPE381 was
+ * entered with its 3 lab hours instead of its 1 lab unit. Comparing them makes
+ * that a test failure rather than a wrong number on screen. */
+const officialTerm = curriculum.find((t) => t.year === 3 && t.term === 'First Semester');
+check('third year first semester agrees with the official sheet on every subject',
+  thirdYearFirstSem.map((c) => {
+    const official = officialTerm.courses.find((o) => o.code === c.code);
+    return official ? [c.code, c.units, official.lec + official.lab] : [c.code, c.units, null];
+  }),
+  thirdYearFirstSem.map((c) => [c.code, c.units, c.units]));
+check('every term subject exists on the official sheet',
+  thirdYearFirstSem.every((c) => officialTerm.courses.some((o) => o.code === c.code)), true);
+check('every term title matches the sheet verbatim',
+  thirdYearFirstSem.filter((c) => {
+    const o = officialTerm.courses.find((x) => x.code === c.code);
+    return o && o.title !== c.title;
+  }).map((c) => c.code), []);
+
+check('every course across every catalog is searchable',
+  allCatalogCourses.every((c) => matchesQuery(c, c.code.toLowerCase().slice(0, 4))), true);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
