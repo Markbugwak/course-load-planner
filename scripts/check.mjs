@@ -277,5 +277,56 @@ const slots = new Map(courseIds.map((id, index) => [id, rendered[index]]));
 check('every course id resolves to a card slot', courseIds.every((id) => slots.get(id) != null), true);
 check('slot lookup survives a re-sort', ['c4', 'c2', 'c3', 'c1'].map((id) => slots.get(id).props.children), ['c4', 'c2', 'c3', 'c1']);
 
+/* --- official curriculum transcription ---------------------------------- *
+ * The AY 2018-2019 BS CPE sheet prints a unit total for every term and a grand
+ * total at the foot. Asserting src/data/curriculum.ts reproduces all of them is
+ * what keeps a transcription slip out of the UI.
+ * ------------------------------------------------------------------------ */
+const {
+  curriculum,
+  curriculumUnits,
+  termUnits,
+  electives,
+  CURRICULUM_TOTAL,
+  allCurriculumCodes,
+} = await import('../src/data/curriculum.ts');
+
+/** Term totals exactly as printed on the curriculum sheet. */
+const printedTotals = [
+  ['1 First', 23, 2, 25],
+  ['1 Second', 22, 2, 24],
+  ['2 First', 22, 2, 24],
+  ['2 Second', 17, 5, 22],
+  ['2 Summer', 5, 1, 6],
+  ['3 First', 20, 4, 24],
+  ['3 Second', 19, 5, 24],
+  ['3 Summer', 6, 0, 6],
+  ['4 First', 14, 7, 21],
+  ['4 Second', 14, 3, 17],
+];
+
+check('curriculum has the ten terms on the sheet', curriculum.length, printedTotals.length);
+
+printedTotals.forEach(([label, lec, lab, total], index) => {
+  const computed = termUnits(curriculum[index]);
+  check(`year ${label} semester totals match the sheet`, [computed.lec, computed.lab, computed.total], [lec, lab, total]);
+});
+
+const grand = curriculumUnits();
+check('curriculum grand total matches the sheet (162 lec + 31 lab = 193)', [grand.lec, grand.lab, grand.total], [162, 31, 193]);
+check('grand total agrees with the exported constant', [grand.lec, grand.lab, grand.total], [CURRICULUM_TOTAL.lec, CURRICULUM_TOTAL.lab, CURRICULUM_TOTAL.total]);
+
+check('every subject code is unique across the curriculum', new Set(allCurriculumCodes).size, allCurriculumCodes.length);
+check('no subject carries zero units', curriculum.some((term) => term.courses.some((c) => c.lec + c.lab === 0)), false);
+check('elective slots list their options', electives.every((slot) => slot.options.length > 0), true);
+
+/** The planner's four demo courses against the official sheet. */
+const byCode = new Map(allCurriculumCodes.map((code, i) => [code, i]));
+check('CPEPE361, CPE363 and CPE463 are real curriculum subjects',
+  ['CPEPE361', 'CPE363', 'CPE463'].every((code) => byCode.has(code)), true);
+check('CPEPE361 is worth 3 units on the sheet, matching the lab deck',
+  (() => { const c = curriculum.flatMap((t) => t.courses).find((x) => x.code === 'CPEPE361'); return c.lec + c.lab; })(), 3);
+check('ES085 is not part of the 2018-2019 curriculum', byCode.has('ES085'), false);
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
