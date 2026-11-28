@@ -173,7 +173,7 @@ check('empty search matches everything', ids(''), allIds);
 check('whitespace-only search matches everything', ids('   '), allIds);
 check('search is case-insensitive on title', ids('SOFTWARE'), ['c1', 'c2']);
 check('a code typed with a space still matches', ids('cpe 363'), ['c2']);
-check('search by room', ids('tl-402'), ['c1']);
+check('search by room', ids('gle703'), ['c1', 'c5']);
 check('search by meeting day', ids('thu'), ['c3', 'c4']);
 check('every word must match', ids('arch thu'), ['c4']);
 check('no match returns nothing', ids('zzz'), []);
@@ -229,7 +229,7 @@ check('formatTime handles the last minute of a day', schedule.formatTime(1439), 
 check('same time on different weekdays is not a clash', schedule.meetingsOverlap({ days: ['Mon'], start: 540, end: 600, room: 'A' }, { days: ['Tue'], start: 540, end: 600, room: 'B' }), false);
 check('identical meeting windows collide', schedule.overlapOf({ days: ['Fri'], start: 540, end: 600, room: 'A' }, { days: ['Fri'], start: 540, end: 600, room: 'B' }), { days: ['Fri'], start: 540, end: 600 });
 check('empty search matches all with whitespace', matchesQuery(c1, '   '), true);
-check('search can match section', matchesQuery(c1, 'cpe 3a'), true);
+check('search can match section', matchesQuery(c1, 'h1'), true);
 check('search can match title fragments', matchesQuery(c4, 'arch'), true);
 const triple = [ { ...saturdayCourse, id: 'p', meeting: { days: ['Wed'], start: 540, end: 660, room: 'A' } }, { ...saturdayCourse, id: 'q', meeting: { days: ['Wed'], start: 570, end: 630, room: 'B' } }, { ...saturdayCourse, id: 'r', meeting: { days: ['Wed'], start: 600, end: 690, room: 'C' } } ];
 const tripleSelected = new Set(['p', 'q', 'r']);
