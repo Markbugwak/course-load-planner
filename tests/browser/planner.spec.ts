@@ -7,21 +7,21 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('enroll and drop update the study load', async ({ page }) => {
-  const enroll = page.getByRole('button', { name: /Enroll in course CPEPE361/ });
+  const enroll = page.getByRole('button', { name: /Enroll Now CPEPE361/ });
   await expect(enroll).toHaveAttribute('aria-pressed', 'false');
   await enroll.click();
-  const drop = page.getByRole('button', { name: /Drop course CPEPE361/ });
+  const drop = page.getByRole('button', { name: /Enrolled \(Click to Drop\) CPEPE361/ });
   await expect(drop).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('3 / 18 units')).toBeVisible();
   await expect(page.getByText('1 course', { exact: true })).toBeVisible();
   await drop.click();
-  await expect(page.getByRole('button', { name: /Enroll in course CPEPE361/ })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: /Enroll Now CPEPE361/ })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByText('0 / 18 units')).toBeVisible();
 });
 
 test('overlapping courses are flagged in the planner', async ({ page }) => {
-  await page.getByRole('button', { name: /Enroll in course CPEPE361/ }).click();
-  await page.getByRole('button', { name: /Enroll in course CPE363/ }).click();
+  await page.getByRole('button', { name: /Enroll Now CPEPE361/ }).click();
+  await page.getByRole('button', { name: /Enroll Now CPE363/ }).click();
   await expect(page.getByText('1 clash', { exact: true })).toBeVisible();
   await expect(page.locator('.week-block[data-clash="true"]')).toHaveCount(4);
 });
@@ -36,14 +36,14 @@ test('search filters the course catalog and can be cleared', async ({ page }) =>
 });
 
 test('selection persists across reloads', async ({ page }) => {
-  await page.getByRole('button', { name: /Enroll in course CPEPE361/ }).click();
+  await page.getByRole('button', { name: /Enroll Now CPEPE361/ }).click();
   await page.reload();
   await expect(page.getByText('3 / 18 units')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Drop course CPEPE361/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Enrolled \(Click to Drop\) CPEPE361/ })).toBeVisible();
 });
 
 test('clear load can be undone', async ({ page }) => {
-  await page.getByRole('button', { name: /Enroll in course CPEPE361/ }).click();
+  await page.getByRole('button', { name: /Enroll Now CPEPE361/ }).click();
   await page.getByRole('button', { name: 'Clear load' }).click();
   await expect(page.getByText('0 / 18 units')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -79,7 +79,7 @@ test('search shortcuts do not steal focus from interactive controls', async ({ p
   await page.keyboard.press('/');
   await expect(sort).toBeFocused();
 
-  const enroll = page.getByRole('button', { name: /Enroll in course CPEPE361/ });
+  const enroll = page.getByRole('button', { name: /Enroll Now CPEPE361/ });
   await enroll.focus();
   await page.keyboard.press('/');
   await expect(enroll).toBeFocused();
@@ -107,10 +107,10 @@ test('study load changes are announced to assistive technology', async ({ page }
   const announcement = page.getByRole('status').filter({ hasText: 'Study load updated:' });
   await expect(announcement).toContainText('Study load updated: 0 courses, 0 units. No schedule clashes.');
 
-  await page.getByRole('button', { name: /Enroll in course CPEPE361/ }).click();
+  await page.getByRole('button', { name: /Enroll Now CPEPE361/ }).click();
   await expect(announcement).toContainText('Study load updated: 1 course, 3 units. No schedule clashes.');
 
-  await page.getByRole('button', { name: /Enroll in course CPE363/ }).click();
+  await page.getByRole('button', { name: /Enroll Now CPE363/ }).click();
   await expect(announcement).toContainText('2 courses, 6 units.');
   await expect(announcement).toContainText('1 schedule clash detected.');
 

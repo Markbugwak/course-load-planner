@@ -7,7 +7,8 @@ return visit resumes where you left off.
 
 Built with Next.js 16 (App Router) and React 19. No UI framework, no state library, no CSS
 framework: the design language is hand-written CSS and the only dependencies are Next, React and
-three self-hosted font packages.
+three self-hosted font packages. The palette is the CIT–U one — maroon, gold, black and white —
+defined once as design tokens in `src/app/globals.css`.
 
 ## Data disclaimer
 
@@ -27,14 +28,20 @@ npm run typecheck            # tsc --noEmit
 npm run test:e2e             # Playwright browser tests
 ```
 
+`npm run build:static` emits a fully static `out/` folder; `npm run build:pages` does the same with
+the GitHub Pages `basePath`. `npm run build` stays a normal Next.js build so `next start` and the
+smoke tests keep working.
+
 `npm run check` (also `npm test`) imports the TypeScript modules directly, which needs Node 22.6
 or newer. `package.json` declares this in `engines`. Browser tests require Playwright; in a fresh local checkout, install it with `npm install --no-save @playwright/test`, install Chromium with `npx playwright install chromium`, then run `npm run test:e2e`. The CI workflow installs the runner before executing browser tests.
 
 ## What it does
 
 - **Course list.** Each card shows code, title, units, meeting days and time, room and section.
-- **Enroll and drop.** Each card toggles independently. Buttons carry the course code in their
-  accessible name ("Drop course CPE363"), so a screen reader can tell four identical labels apart.
+- **Enroll and drop.** Each card toggles independently between **Enroll Now** and
+  **Enrolled (Click to Drop)**, and shows a gold *Active Load* badge with the units it contributes.
+  Buttons carry the course code in their accessible name ("Enrolled (Click to Drop) CPE363"), so a
+  screen reader can tell four identical visible labels apart.
 - **Study load bar.** Sticky summary of courses and units against the 18-unit standard, with a
   meter and a sentence that states where you stand: units left, standard load reached, or units
   over and an overload permit needed. Colour is never the only signal.
@@ -108,16 +115,20 @@ rather than throwing.
 
 ## Design decisions worth knowing
 
-- **Palette and type are the identity.** Warm paper `#f5f5f0`, forest `#174c3d`, mint `#e3eee7`,
-  with rust `#8a3f1d` reserved for clashes and overload. DM Sans for text, DM Mono for codes,
-  times and figures, Playfair Display italic for emphasis. All tokens are in `:root`.
+- **The palette is the CIT–U one.** Maroon `#7a1225` and gold `#e8b93b` on black `#17110e` and
+  white, with a deep antique gold `#8a5b00` reserved for clashes and overload — the only gold dark
+  enough to read as text on white. Gold is a fill and an accent, never body text on a light
+  background. DM Sans for text, DM Mono for codes, times and figures, Playfair Display italic for
+  emphasis. All tokens are in `:root`.
 - **The course code leads the card.** It is the identifier students actually use, so it is the
   largest thing on the card. Labels are sentence case at 13px or larger rather than tiny capitals.
-- **Contrast is checked.** Every text/background pair meets WCAG AA (muted text is 5.14:1 on
-  paper). Form-control edges use a dedicated token (`--line-control`, 3.2:1 or better) so they meet
-  WCAG 1.4.11.
-- **State is a shape, not a tint.** Selected cards get a 4px edge and a check mark; clashes swap the
-  edge to rust and add a hatch in the timetable.
+- **Contrast is checked.** Every text/background pair meets WCAG AA — muted text is 6.07:1 on
+  paper, maroon is 10.82:1 on white, the alert gold is 5.87:1. Form-control edges use a dedicated
+  token (`--line-control`, 4.69:1 on paper) so they clear the 3:1 floor of WCAG 1.4.11 with room to
+  spare. The ratios are recorded in the `:root` comment so a future palette change can be checked
+  against them.
+- **State is a shape, not a tint.** Selected cards get a 4px gold-to-maroon edge, a check mark and
+  an *Active Load* badge; clashes swap the edge to gold and add a hatch in the timetable.
 - **Motion answers actions.** The meter, card state, clash notice and undo toast animate in response
   to what you did. Nothing plays on its own, and `prefers-reduced-motion` is respected.
 - **Fonts are self-hosted** through `@fontsource` and imported in `layout.tsx`: no third-party
@@ -156,32 +167,48 @@ npm run smoke
 npm run test:e2e
 ```
 
-The GitHub Actions **Quality gate** also runs the production smoke and Playwright browser tests. `npm run check` runs 76 logic checks covering time formatting, overlap and back-to-back rules, clash listing, unit totals, load status (empty / under / full / over), week layout and lane assignment, search matching, and the persisted store (hydration, idempotence, persistence on every change, undo merging, corrupt storage).
+The GitHub Actions **Quality gate** also runs the production smoke and Playwright browser tests. `npm run check` runs 82 logic checks covering time formatting, overlap and back-to-back rules, clash listing, unit totals, load status (empty / under / full / over), week layout and lane assignment, search matching, and the persisted store (hydration, idempotence, persistence on every change, undo merging, corrupt storage).
 
 Browser tests cover enrollment and dropping, clash detection, search, reload persistence, and clear/undo flows. There is no component test runner in the project and no lint configuration; `npm run typecheck` covers types.
 
 ## Deployment
 
-The app has no backend, no environment variables and no runtime services. `npm run build` produces
-a standard Next.js build that deploys to Vercel with no configuration, or to any Node host with
-`npm run build && npm start`.
+The app has no backend, no environment variables and no runtime services, so it ships as a static
+export.
+
+- **GitHub Pages** — `.github/workflows/deploy.yml` runs on every push to `main`: it installs,
+  runs the logic checks, builds with `npm run build:static` using the `basePath` resolved by
+  `actions/configure-pages`, and publishes `out/`. Enable it once under
+  *Settings → Pages → Build and deployment → Source: GitHub Actions*. The site lands at
+  `https://<user>.github.io/course-load-planner/`.
+- **Vercel** — `npm run build` with no extra configuration.
+- **Any Node host** — `npm run build && npm start`.
+
+Because Pages serves the site from a repository path rather than a domain root, `next.config.ts`
+reads `BASE_PATH` and only applies it when it is set, so local development is unaffected.
 
 ## Exam requirements
 
 | Requirement | Where |
 | --- | --- |
-| Four unique course objects | `src/data/courses.ts`: four objects, four ids |
-| Rendered with `.map()` and stable keys | `CoursePlanner.tsx`, `key={course.id}` |
+| Four unique course objects | `src/data/courses.ts`: `c1`–`c4`, matching the final lab slide |
+| Server Component page | `src/app/courses/page.tsx`, no `'use client'` directive |
+| Rendered with `.map()` and stable keys | `src/app/courses/page.tsx`, `key={course.id}` |
+| Props passed per card | `code`, `title`, `units` (plus `id`, `section`, `meeting`) |
 | Typed props | `CourseCardProps`, `CoursePlannerProps`; `strict: true` in `tsconfig.json` |
-| Client Component | `CourseCard`, `CoursePlanner` are `'use client'` |
-| Independent `useState` per card | `CourseCard`: one `useState` per card, no shared boolean |
-| Ternary label | `enrolled ? 'Drop course' : 'Enroll in course'` |
+| Client Component | `CourseCard` is `'use client'`; the page is not |
+| Independent `useState` per card | `CourseCard`: `useState(false)`, one per card, no shared boolean |
+| Ternary label | `enrolled ? 'Enrolled (Click to Drop)' : 'Enroll Now'` |
+| Bonus *Active Load* badge | `CourseCard`: `{enrolled && <span className="active-load-badge">}`, extended with the unit count |
 | Personal feature | Search (code, title, room, day), plus persistence, unit total, clash detection, weekly view |
 | Responsive phone + desktop | Breakpoints at 420 / 760 / 900 / 1100px |
+| Deployment | Static export to GitHub Pages via `.github/workflows/deploy.yml` |
 
-The `.map()` sits in the client component that owns the search filter, not in the server page. A
-server-rendered list would be discarded on every keystroke; the course data itself is static and
-imported by the server page.
+The `.map()` runs in the server page, exactly as the lab slide asks. The page hands the resulting
+card elements to `CoursePlanner` as `children`; the planner slots them by course id
+(`Children.toArray(children)[index]`, because React mangles the keys it returns to `.$c1`) and
+decides which to show and in what order as you search, filter and sort. The page owns the data and
+the list; the planner owns only the view. `scripts/check.mjs` pins that slotting invariant.
 
 ## Troubleshooting
 

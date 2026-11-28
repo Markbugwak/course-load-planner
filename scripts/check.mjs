@@ -224,7 +224,7 @@ check('same time on different weekdays is not a clash', schedule.meetingsOverlap
 check('identical meeting windows collide', schedule.overlapOf({ days: ['Fri'], start: 540, end: 600, room: 'A' }, { days: ['Fri'], start: 540, end: 600, room: 'B' }), { days: ['Fri'], start: 540, end: 600 });
 check('empty search matches all with whitespace', matchesQuery(c1, '   '), true);
 check('search can match section', matchesQuery(c1, 'cpe 3a'), true);
-check('search can match title fragments', matchesQuery(c4, 'architecture'), true);
+check('search can match title fragments', matchesQuery(c4, 'arch'), true);
 const triple = [ { ...saturdayCourse, id: 'p', meeting: { days: ['Wed'], start: 540, end: 660, room: 'A' } }, { ...saturdayCourse, id: 'q', meeting: { days: ['Wed'], start: 570, end: 630, room: 'B' } }, { ...saturdayCourse, id: 'r', meeting: { days: ['Wed'], start: 600, end: 690, room: 'C' } } ];
 const tripleSelected = new Set(['p', 'q', 'r']);
 const tripleConflicts = schedule.findConflicts(triple, tripleSelected);
@@ -247,10 +247,6 @@ check('blocked localStorage write does not crash enrollment', [...blocked.getSel
 blocked.clearLoad();
 check('blocked localStorage write does not crash clearing', blocked.getSelected().size, 0);
 
-console.log(`\n${passed} passed, ${failed} failed`);
-process.exit(failed === 0 ? 0 : 1);
-
-
 /* --- larger-catalog search resilience ------------------------------------ */
 const syntheticCatalog = Array.from({ length: 1000 }, (_, index) => ({
   ...c1,
@@ -262,3 +258,24 @@ const syntheticCatalog = Array.from({ length: 1000 }, (_, index) => ({
 }));
 check('search scans a 1,000-course synthetic catalog without losing matches', syntheticCatalog.filter((course) => matchesQuery(course, 'digital systems')).length, 100);
 check('large catalog search remains whitespace and case tolerant', syntheticCatalog.filter((course) => matchesQuery(course, ' DIGITAL   SYSTEMS ')).length, 100);
+
+/* --- card slotting ------------------------------------------------------- *
+ * `src/app/courses/page.tsx` maps the four courses to <CourseCard> elements and
+ * hands them to CoursePlanner as children. The planner slots them by position
+ * (`Children.toArray(children)[index]`) because React mangles the keys it hands
+ * back ('.$c1'), so matching on key text would be brittle. These checks pin the
+ * invariant the planner depends on: one slot per course, in source order.
+ * ------------------------------------------------------------------------ */
+const { Children, createElement } = await import('react');
+
+const courseIds = courses.map((course) => course.id);
+const rendered = Children.toArray(courseIds.map((id) => createElement('i', { key: id }, id)));
+check('one rendered card slot per course', rendered.length, courseIds.length);
+check('slots keep the source order of the course list', rendered.map((element) => element.props.children), courseIds);
+
+const slots = new Map(courseIds.map((id, index) => [id, rendered[index]]));
+check('every course id resolves to a card slot', courseIds.every((id) => slots.get(id) != null), true);
+check('slot lookup survives a re-sort', ['c4', 'c2', 'c3', 'c1'].map((id) => slots.get(id).props.children), ['c4', 'c2', 'c3', 'c1']);
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);

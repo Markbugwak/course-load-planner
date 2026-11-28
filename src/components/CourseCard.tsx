@@ -1,32 +1,39 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import type { Course } from '@/data/courses';
+import { useEffect, useMemo, useState } from 'react';
+import { courses, type Course, type Meeting } from '@/data/courses';
 import { hydrate, isSelected, setCourse, useStudyLoad } from '@/lib/enrollment';
-import { formatDays, formatMeeting, formatRange, overlapOf } from '@/lib/schedule';
+import { formatDays, formatMeeting, formatRange, meetingsOverlap, overlapOf } from '@/lib/schedule';
 import { AlertIcon, CheckIcon, MinusIcon, PlusIcon } from './Icons';
 
 export interface CourseCardProps {
-  course: Course;
-  /** Selected courses whose meeting time collides with this one. */
-  conflicts: Course[];
+  /** Stable id, used as the React key in `page.tsx` and as the store key here. */
+  id: string;
+  code: string;
+  title: string;
+  units: number;
+  section: string;
+  meeting: Meeting;
 }
 
-export default function CourseCard({ course, conflicts }: CourseCardProps) {
-  const { revision } = useStudyLoad();
-
-  /**
-   * Each card owns an independent `useState` for the state it renders, and
-   * mirrors it into the shared store, which is what the study-load bar, the
-   * schedule and the clash list read. `revision` keeps the two in step: it is
-   * how a card learns that "Clear load" or "Undo" changed the whole selection.
-   */
+/**
+ * A Client Component: it needs `useState` for its own Boolean and an `onClick`
+ * handler, and Server Components can have neither.
+ *
+ * Each card owns an independent `useState(false)`, so enrolling in one never
+ * touches another. That Boolean is mirrored into the shared store, which is
+ * what the study-load bar, the week view and the clash list read. `revision`
+ * keeps the two in step: it is how a card learns that "Clear load" or "Undo"
+ * changed the whole selection behind its back.
+ */
+export default function CourseCard({ id, code, title, units, section, meeting }: CourseCardProps) {
+  const { ids, revision } = useStudyLoad();
   const [enrolled, setEnrolled] = useState(false);
 
   useEffect(() => {
     hydrate();
-    setEnrolled(isSelected(course.id));
-  }, [course.id, revision]);
+    setEnrolled(isSelected(id));
+  }, [id, revision]);
 
   /**
    * The server always renders "not enrolled" because it cannot see storage.
@@ -40,17 +47,30 @@ export default function CourseCard({ course, conflicts }: CourseCardProps) {
     return () => cancelAnimationFrame(frame);
   }, []);
 
+  /**
+   * Which of the courses already in the load collide with this one. Derived
+   * here from the static catalog and the shared selection, so the card stays
+   * correct without the planner having to reach back into it.
+   */
+  const conflicts: Course[] = useMemo(
+    () =>
+      courses.filter(
+        (other) => other.id !== id && ids.has(other.id) && meetingsOverlap(meeting, other.meeting),
+      ),
+    [id, meeting, ids],
+  );
+
   const hasConflict = enrolled && conflicts.length > 0;
 
   return (
     <article className="course-card" data-enrolled={enrolled} data-clash={hasConflict} data-live={live}>
       <div className="course-top">
         <h3 className="course-name">
-          <span className="course-code">{course.code}</span>
-          <span className="course-title">{course.title}</span>
+          <span className="course-code">{code}</span>
+          <span className="course-title">{title}</span>
         </h3>
         <p className="course-units">
-          <span>{course.units}</span> {course.units === 1 ? 'unit' : 'units'}
+          <span>{units}</span> {units === 1 ? 'unit' : 'units'}
         </p>
       </div>
 
@@ -58,13 +78,13 @@ export default function CourseCard({ course, conflicts }: CourseCardProps) {
         <div>
           <dt>Meets</dt>
           <dd>
-            {formatDays(course.meeting.days)}, {formatRange(course.meeting.start, course.meeting.end)}
+            {formatDays(meeting.days)}, {formatRange(meeting.start, meeting.end)}
           </dd>
         </div>
         <div>
           <dt>Where</dt>
           <dd>
-            {course.meeting.room} · {course.section}
+            {section ? `${meeting.room} · ${section}` : meeting.room}
           </dd>
         </div>
       </dl>
@@ -74,10 +94,17 @@ export default function CourseCard({ course, conflicts }: CourseCardProps) {
         {enrolled ? 'In your study load' : 'Available to enroll'}
       </p>
 
+      {enrolled && (
+        <p className="active-load">
+          <span className="active-load-badge">Active Load</span>
+          <span className="active-load-units">+{units} {units === 1 ? 'unit' : 'units'}</span>
+        </p>
+      )}
+
       {hasConflict && (
-        <ul className="course-conflict" aria-label={`Schedule clashes for ${course.code}`}>
+        <ul className="course-conflict" aria-label={`Schedule clashes for ${code}`}>
           {conflicts.map((other) => {
-            const overlap = overlapOf(course.meeting, other.meeting);
+            const overlap = overlapOf(meeting, other.meeting);
             return (
               <li key={other.id}>
                 <AlertIcon />
@@ -99,11 +126,15 @@ export default function CourseCard({ course, conflicts }: CourseCardProps) {
           className="btn enroll"
           aria-pressed={enrolled}
           data-enrolled={enrolled}
-          onClick={() => setCourse(course.id, !isSelected(course.id))}
+          onClick={() => setCourse(id, !isSelected(id))}
         >
           <span>
-            {enrolled ? 'Drop course' : 'Enroll in course'}
-            <span className="sr-only"> {course.code}</span>
+            {/* Ternary switches the label between the two required states. The
+                trailing code is screen-reader only: it keeps four identical
+                visible labels tellable apart, and still contains the visible
+                text, so WCAG 2.5.3 Label in Name holds. */}
+            {enrolled ? 'Enrolled (Click to Drop)' : 'Enroll Now'}
+            <span className="sr-only"> {code}</span>
           </span>
           {enrolled ? <MinusIcon /> : <PlusIcon />}
         </button>
