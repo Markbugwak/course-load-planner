@@ -1,9 +1,12 @@
 # Release QA Checklist
 
-Use this checklist before merging or presenting the Course Load Planner. Automated CI verifies typechecking, logic checks, the production build, HTTP smoke checks, and Playwright browser interaction tests.
+Use this checklist before presenting or releasing the Course Load Planner. Automated CI verifies typechecking, logic checks, the production build, HTTP smoke checks, and Playwright browser interaction tests.
 
-## Automated checks
-- [ ] GitHub Actions **Quality gate** passes (typecheck, logic tests, production build, HTTP smoke tests, and Playwright browser tests).
+## Release gate
+- [ ] GitHub Actions **Quality gate** passes on the release commit.
+- [ ] Confirm the latest `main` commit is the one being presented/deployed.
+- [ ] Confirm the README data disclaimer is visible and accurate.
+- [ ] Verify the deployed URL opens and routes correctly.
 
 ## Desktop (Chrome/Edge)
 - [ ] Landing page and course-planner route load without console errors.
@@ -37,3 +40,8 @@ Use this checklist before merging or presenting the Course Load Planner. Automat
 ## Performance review
 - [ ] Verify search and view toggles do not trigger unnecessary schedule/conflict recomputation (memoized derived state).
 - [ ] Check browser responsiveness with a larger course catalog before release; this sample dataset is small.
+
+## Security and repository hygiene
+- [ ] No secrets, credentials, or private student data are present in the repository.
+- [ ] Review pending Dependabot updates and audit output.
+- [ ] Confirm GitHub Actions permissions remain appropriately scoped.
