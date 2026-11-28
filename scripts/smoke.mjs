@@ -79,8 +79,8 @@ try {
   check('the elective slot lists its options', html.includes('CPEPE361/SD'));
   check('the planner states where its subjects come from',
     html.includes('CIT-U BS Computer Engineering curriculum (2018-2019)'));
-  check('the planner says times are placeholders',
-    html.includes('placeholders until official schedules are announced'));
+  check('the planner says remaining schedule details are TBA',
+    html.includes('Schedule details not shown here remain TBA.'));
   check('the footer names the curriculum year',
     html.includes('Curriculum Year 2018 - 2019, BS Computer Engineering, CIT-U'));
 

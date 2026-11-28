@@ -46,9 +46,9 @@ export default function SiteFooter() {
 
         <nav className="footer-nav" aria-label="Footer">
           {links.map((link) => (
-            <a key={link.href} href={link.href}>
+            <Link key={link.href} href={link.href}>
               {link.label}
-            </a>
+            </Link>
           ))}
           <a href="#top">Back to top</a>
         </nav>
@@ -67,9 +67,9 @@ export default function SiteFooter() {
 
       <div className="shell footer-legal">
         <p>
-          Course codes and units are reproduced from {CURRICULUM_SOURCE_NOTE}. Meeting times, rooms
-          and sections are not published on that sheet, so the planner shows them as placeholders
-          until official schedules are announced.
+          Course codes and units are reproduced from {CURRICULUM_SOURCE_NOTE}. The 3Y1 timetable
+          entries shown here come from the official schedule you provided; other meeting details
+          remain placeholders until available.
         </p>
         <p className="footer-built">Next.js 16 · React 19 · No UI framework</p>
       </div>
