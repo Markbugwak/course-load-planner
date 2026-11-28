@@ -10,9 +10,35 @@ framework: the design language is hand-written CSS and the only dependencies are
 three self-hosted font packages. The palette is the CIT–U one — maroon, gold, black and white —
 defined once as design tokens in `src/app/globals.css`.
 
-## Data disclaimer
+## Curriculum and data disclaimer
 
-The current course dataset is illustrative, based on a sample set for demonstrating planner features. Sections, rooms, and meeting times are placeholders, not official CIT–U offerings. Confirm current offerings with the university before relying on a plan for enrolment.
+`/curriculum` reproduces the **official** CIT–U BS Computer Engineering
+curriculum, AY 2018–2019 (`src/data/curriculum.ts`): 69 subjects across ten
+terms, 162 lecture and 31 laboratory units, 193 in total. Every term's total is
+asserted against the total printed on the university's curriculum sheet by
+`npm run check`, so a transcription slip fails the test run instead of reaching
+the page.
+
+The curriculum sheet publishes no meeting times, rooms or sections. Anywhere
+this planner shows those — the weekly timetable, clash detection, the card
+metadata — they are still illustrative placeholders, invented to make the
+schedule features demonstrable. Confirm current offerings and the live timetable
+with the university before relying on a plan for enrolment.
+
+The planner's own catalog is the four courses from the final lecture lab
+(`src/data/courses.ts`), which the exam asks for. Checked against the official
+sheet:
+
+| Lab deck | Official sheet | Note |
+| --- | --- | --- |
+| `CPEPE361` Software Dev 1, 3 units | `CPEPE361` Track Course 1, 2 lec + 1 lab = 3 units | Matches. The sheet's elective list names `CPEPE361/SD (Software Development 1)`, the Software Development track variant |
+| `CPE363` Software Design, 3 units | `CPE363` Software Design, 3 lec + 1 lab = **4 units** | Title matches; the sheet is worth one unit more |
+| `CPE463` Computer Arch, 4 units | `CPE463` Computer Architecture and Organization, 3 lec + 1 lab = 4 units | Matches |
+| `ES085` Computer Prog 2, 2 units | — | **Not in the 2018–2019 curriculum.** The nearest subjects are `CPE162` Programming Logic and Design 2 (3 units) and `CPE262` Object Oriented Programming 2 for CPE (2 units) |
+
+The four are left exactly as the lab deck specifies, because that is what the
+exam asks to be rendered. `npm run check` pins both the agreement and the
+disagreement.
 
 ## Run it
 
@@ -37,6 +63,9 @@ or newer. `package.json` declares this in `engines`. Browser tests require Playw
 
 ## What it does
 
+- **Official curriculum.** `/curriculum` lists all 69 subjects by year and
+  semester with lecture and laboratory units, prerequisites and co-requisites,
+  per-term totals, and the elective track options.
 - **Course list.** Each card shows code, title, units, meeting days and time, room and section.
 - **Enroll and drop.** Each card toggles independently between **Enroll Now** and
   **Enrolled (Click to Drop)**, and shows a gold *Active Load* badge with the units it contributes.

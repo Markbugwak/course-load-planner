@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { Children, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Course } from '@/data/courses';
 import { STANDARD_LOAD_UNITS } from '@/data/courses';
@@ -9,6 +8,7 @@ import { buildWeek, countClashes, findConflicts, listClashes, summarize } from '
 import { matchesQuery } from '@/lib/search';
 import ConflictNotice from './ConflictNotice';
 import SearchField from './SearchField';
+import SiteHeader from './SiteHeader';
 import StudyLoadBar from './StudyLoadBar';
 import WeekSchedule from './WeekSchedule';
 
@@ -85,20 +85,13 @@ export default function CoursePlanner({ courses, children }: CoursePlannerProps)
         Skip to courses
       </a>
 
-      <header className="nav-band">
-        <div className="shell nav">
-          <Link className="wordmark" href="/">
-            <span className="wordmark-mark" aria-hidden="true">
-              C/P
-            </span>
-            Course Load Planner
-          </Link>
-          <nav aria-label="On this page">
-            <a href="#catalog">Courses</a>
-            <a href="#week">Your week</a>
-          </nav>
-        </div>
-      </header>
+      <SiteHeader
+        active="planner"
+        inPage={[
+          { href: '#catalog', label: 'Courses' },
+          { href: '#week', label: 'Your week' },
+        ]}
+      />
 
       <StudyLoadBar
         count={load.count}
