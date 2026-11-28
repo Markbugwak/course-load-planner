@@ -1342,17 +1342,130 @@ ol {
   margin-right: var(--space-2);
 }
 
+/* ==========================================================================
+   Footer
+   ========================================================================== */
+
+/* Full-bleed: the footer sits outside `.shell` and carries its own, so it needs
+   no negative margin and cannot drift out of alignment when a breakpoint
+   changes the shell padding. Text ratios on #17110e: body 12.08:1, small print
+   6.86:1, gold 10.18:1. */
 .footer {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-4);
   margin-top: var(--space-8);
-  margin-inline: calc(var(--pad-shell) * -1);
-  padding: var(--space-5) var(--pad-shell) var(--space-6);
   border-top: 3px solid var(--gold);
-  background: var(--black);
+  background:
+    radial-gradient(115% 150% at 8% 0%, rgba(122, 18, 37, 0.5) 0%, rgba(23, 17, 14, 0) 58%),
+    var(--black);
   font-size: 13px;
   color: #d8cdd0;
+}
+
+.footer-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) auto auto;
+  align-items: start;
+  gap: var(--space-6) var(--space-7);
+  padding-block: var(--space-7) var(--space-5);
+}
+
+.footer-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.footer-wordmark .wordmark-mark {
+  border-color: var(--gold);
+  background: rgba(232, 185, 59, 0.14);
+  color: var(--gold-bright);
+}
+
+.footer-tag {
+  max-width: 46ch;
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #a8999d;
+}
+
+.footer-nav {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+}
+
+.footer-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: 13px;
+  color: #d8cdd0;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 4px;
+  transition:
+    color 0.18s ease,
+    text-decoration-color 0.22s ease;
+}
+
+.footer-nav a:hover {
+  color: var(--gold-bright);
+  text-decoration-color: var(--gold);
+}
+
+/* The three figures are the only numbers on a dark field, so they get the
+   bright gold and tabular figures. */
+.footer-facts {
+  display: grid;
+  gap: 12px;
+  min-width: 150px;
+  padding-left: var(--space-5);
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.footer-facts div {
+  display: grid;
+  gap: 2px;
+}
+
+.footer-facts dt {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a8999d;
+}
+
+.footer-facts dd {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-bright);
+}
+
+.footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding-block: var(--space-4) var(--space-5);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 12px;
+  line-height: 1.6;
+  color: #a8999d;
+}
+
+.footer-legal p {
+  max-width: 74ch;
+}
+
+.footer-built {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  white-space: nowrap;
 }
 
 /* ==========================================================================
@@ -1807,6 +1920,45 @@ ol {
 
   .week-clash-label {
     display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .footer-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .footer-facts {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+    min-width: 0;
+    padding-left: 0;
+    padding-top: var(--space-4);
+    border-left: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+  }
+}
+
+@media (max-width: 560px) {
+  .footer-inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    padding-block: var(--space-6) var(--space-4);
+  }
+
+  .footer-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .footer-legal {
+    flex-direction: column;
+  }
+
+  /* "Next.js 16 · React 19 · No UI framework" is ~262px unbroken; let it wrap
+     rather than set the page's minimum width. */
+  .footer-built {
+    white-space: normal;
   }
 }
 

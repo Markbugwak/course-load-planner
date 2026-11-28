@@ -201,7 +201,7 @@ npm run smoke
 npm run test:e2e
 ```
 
-The GitHub Actions **Quality gate** also runs the production smoke and Playwright browser tests. `npm run check` runs 82 logic checks covering time formatting, overlap and back-to-back rules, clash listing, unit totals, load status (empty / under / full / over), week layout and lane assignment, search matching, and the persisted store (hydration, idempotence, persistence on every change, undo merging, corrupt storage).
+The GitHub Actions **Quality gate** also runs the production smoke and Playwright browser tests. `npm run check` runs 101 logic checks covering time formatting, overlap and back-to-back rules, clash listing, unit totals, load status (empty / under / full / over), week layout and lane assignment, search matching, the persisted store (hydration, idempotence, persistence on every change, undo merging, corrupt storage), the card-slotting invariant the planner relies on, and every unit total on the official curriculum sheet. `npm run smoke` adds 19 HTTP checks against a running production server, including that `prefers-reduced-motion` still disables all animation in the shipped stylesheet.
 
 Browser tests cover enrollment and dropping, clash detection, search, reload persistence, and clear/undo flows. There is no component test runner in the project and no lint configuration; `npm run typecheck` covers types.
 
