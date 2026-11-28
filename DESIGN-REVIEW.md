@@ -1,4 +1,6 @@
-# Design & Code Review — Course Load Planner
+# Historical Design & Code Review — Course Load Planner
+
+> **Historical document:** This review records an earlier state of the project and is retained for audit trail/context. Its scorecard and findings are not the current assessment. For current repository status, see README and QA-CHECKLIST.
 
 > **Status:** the P0 and P1 items below have since been implemented on this branch. See
 > `README.md` for how the app is built now, and the commit diff for the specifics. The findings
