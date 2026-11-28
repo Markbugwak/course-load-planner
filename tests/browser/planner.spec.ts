@@ -102,3 +102,22 @@ test('empty enrolled view provides reset recovery', async ({ page }) => {
   await page.getByRole('button', { name: 'Reset filters' }).click();
   await expect(page.locator('.course-card')).toHaveCount(4);
 });
+
+test('study load changes are announced to assistive technology', async ({ page }) => {
+  const announcement = page.getByRole('status').filter({ hasText: 'Study load updated:' });
+  await expect(announcement).toContainText('Study load updated: 0 courses, 0 units. No schedule clashes.');
+
+  await page.getByRole('button', { name: /Enroll in course CPEPE361/ }).click();
+  await expect(announcement).toContainText('Study load updated: 1 course, 3 units. No schedule clashes.');
+
+  await page.getByRole('button', { name: /Enroll in course CPE363/ }).click();
+  await expect(announcement).toContainText('2 courses, 6 units.');
+  await expect(announcement).toContainText('1 schedule clash detected.');
+
+  await page.getByRole('button', { name: 'Clear load' }).click();
+  await expect(announcement).toContainText('0 courses, 0 units. No schedule clashes.');
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(announcement).toContainText('2 courses, 6 units.');
+  await expect(announcement).toContainText('1 schedule clash detected.');
+});

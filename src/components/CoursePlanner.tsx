@@ -40,6 +40,7 @@ export default function CoursePlanner({ courses }: CoursePlannerProps) {
   const conflicts = useMemo(() => findConflicts(courses, ids), [courses, ids]);
   const clashes = useMemo(() => listClashes(courses, ids), [courses, ids]);
   const week = useMemo(() => buildWeek(courses, ids, conflicts), [courses, ids, conflicts]);
+  const clashCount = countClashes(conflicts);
 
   const matches = useMemo(() => courses.filter((course) => matchesQuery(course, query)), [courses, query]);
   const filtered = useMemo(() => matches.filter((course) => dayFilter === 'any' || course.meeting.days.includes(dayFilter)), [matches, dayFilter]);
@@ -87,9 +88,16 @@ export default function CoursePlanner({ courses }: CoursePlannerProps) {
       <StudyLoadBar
         count={load.count}
         units={load.units}
-        clashes={countClashes(conflicts)}
+        clashes={clashCount}
         onClear={handleClear}
       />
+
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        Study load updated: {load.count} {load.count === 1 ? 'course' : 'courses'}, {load.units} {load.units === 1 ? 'unit' : 'units'}.
+        {clashCount > 0
+          ? ` ${clashCount} schedule ${clashCount === 1 ? 'clash' : 'clashes'} detected.`
+          : ' No schedule clashes.'}
+      </p>
 
       <div className="shell">
         <section className="intro">
