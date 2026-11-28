@@ -101,7 +101,7 @@ ol {
 
 /* One focus treatment for the whole app, in the brand colour rather than the
    browser default, so it is never mistaken for a rendering artefact. */
-:where(a, button, input, [tabindex]):focus-visible {
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--green);
   outline-offset: 2px;
   border-radius: 2px;
@@ -1459,12 +1459,33 @@ ol {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   *,
   *::before,
   *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Windows High Contrast / forced-colour mode support. */
+@media (forced-colors: active) {
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid Highlight;
+  }
+
+  .course-card[data-enrolled='true'],
+  .course-card[data-clash='true'],
+  .week-block[data-clash='true'],
+  .segmented button[aria-pressed='true'] {
+    border: 1px solid CanvasText;
+  }
+
+  .enroll,
+  .segmented button[aria-pressed='true'] {
+    forced-color-adjust: auto;
   }
 }
