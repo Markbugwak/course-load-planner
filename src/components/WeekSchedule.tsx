@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react';
 import {
-  courseSwatch,
   formatDays,
   formatRange,
   formatTime,
@@ -86,7 +85,6 @@ export default function WeekSchedule({ week, count, scheduled, ready }: WeekSche
 
                 <ol className="week-track">
                   {items.map(({ course, meeting, lane, lanes, clash }) => {
-                    const swatch = courseSwatch(course.code);
                     const box = blockBox(meeting, week.start, week.end);
                     const detail = [
                       `${course.code} ${course.title}`,
@@ -108,9 +106,9 @@ export default function WeekSchedule({ week, count, scheduled, ready }: WeekSche
                             '--height': box.height,
                             '--lane': lane,
                             '--lanes': lanes,
-                            '--course-bar': swatch.bar,
-                            '--course-fill': swatch.fill,
-                            '--course-ink': swatch.ink,
+                            '--course-bar': 'var(--maroon)',
+                            '--course-fill': 'var(--maroon)',
+                            '--course-ink': 'var(--surface)',
                           } as CSSProperties
                         }
                       >
@@ -118,6 +116,9 @@ export default function WeekSchedule({ week, count, scheduled, ready }: WeekSche
                           {clash && <AlertIcon />}
                           <span className="week-code">{course.code}</span>
                           {clash && <span className="sr-only"> (clashes)</span>}
+                        </span>
+                        <span className="week-time">
+                          {formatRange(meeting.start, meeting.end)}
                         </span>
                         <span className="week-where">{course.where}</span>
                         {clash && (
