@@ -7,10 +7,15 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('enroll and drop update the study load', async ({ page }) => {
-  await page.getByRole('button', { name: /Enroll in course CPEPE361/ }).click();
+  const enroll = page.getByRole('button', { name: /Enroll in course CPEPE361/ });
+  await expect(enroll).toHaveAttribute('aria-pressed', 'false');
+  await enroll.click();
+  const drop = page.getByRole('button', { name: /Drop course CPEPE361/ });
+  await expect(drop).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('3 / 18 units')).toBeVisible();
   await expect(page.getByText('1 course', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: /Drop course CPEPE361/ }).click();
+  await drop.click();
+  await expect(page.getByRole('button', { name: /Enroll in course CPEPE361/ })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByText('0 / 18 units')).toBeVisible();
 });
 
