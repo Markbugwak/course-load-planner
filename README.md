@@ -9,7 +9,11 @@ Built with Next.js 15 (App Router) and React 19. No UI framework, no state libra
 framework: the design language is hand-written CSS and the only dependencies are Next, React and
 three self-hosted font packages.
 
-## Data disclaimer\n\nThe current course dataset is illustrative, based on a sample set for demonstrating planner features. Sections, rooms, and meeting times are placeholders, not official CIT–U offerings. Confirm current offerings with the university before relying on a plan for enrolment.\n\n## Run it
+## Data disclaimer
+
+The current course dataset is illustrative, based on a sample set for demonstrating planner features. Sections, rooms, and meeting times are placeholders, not official CIT–U offerings. Confirm current offerings with the university before relying on a plan for enrolment.
+
+## Run it
 
 ```bash
 npm install
@@ -41,7 +45,8 @@ or newer. `package.json` declares this in `engines`.
   side with a hatch pattern, so the clash is visible without relying on colour. Below 1100px the
   same markup becomes a day-by-day agenda. Saturday appears only when a selected class meets then.
 - **Search.** Filters by code, title, section, room or meeting day. Every word must match, spaces
-  are ignored (`cpe 363` finds `CPE363`), `/` focuses the field, `Escape` clears it.
+  are ignored (`cpe 363` finds `CPE363`). Press `/` or `Ctrl+K` (Windows/Linux) /
+  `Cmd+K` (macOS) to focus search; `Escape` clears it.
 - **View toggle.** "All courses" or "In my load", with a live count.
 - **Clear load with undo.** Clearing offers an Undo that restores the load, merging with anything
   enrolled since. It stays until dismissed or until you enroll in something new; there is no
@@ -66,7 +71,7 @@ src/
     StudyLoadBar.tsx    sticky load summary
     ConflictNotice.tsx  plain-language clash list with Drop actions
     WeekSchedule.tsx    weekly timetable / agenda
-    SearchField.tsx     search input, "/" shortcut, Escape
+    SearchField.tsx     search input, "/", Ctrl/Cmd+K, Escape
     PlannerLink.tsx     landing call to action, aware of a saved load
     Icons.tsx           inline SVG icons
   data/courses.ts       Course type, course data, standard load
@@ -97,8 +102,8 @@ course appears enrolled immediately rather than animating in from the wrong stat
 **Why writes happen on click, not in an effect.** Persisting from an effect is the classic way to
 wipe a saved selection on first paint: the write fires with the initial empty state before the
 read lands. Writes are synchronous with the user's action, and reads happen once per session in
-`hydrate()`. Storage failures (private mode, quota, corrupt JSON) fall back to an empty load rather
-than throwing.
+`hydrate()`. Storage failures (private mode, quota, corrupt JSON) fall back to an empty load
+rather than throwing.
 
 ## Design decisions worth knowing
 
@@ -113,14 +118,14 @@ than throwing.
 - **State is a shape, not a tint.** Selected cards get a 4px edge and a check mark; clashes swap the
   edge to rust and add a hatch in the timetable.
 - **Motion answers actions.** The meter, card state, clash notice and undo toast animate in response
-  to what you did. Nothing plays on its own, and `prefers-reduced-motion` shortens everything.
+  to what you did. Nothing plays on its own, and `prefers-reduced-motion` is respected.
 - **Fonts are self-hosted** through `@fontsource` and imported in `layout.tsx`: no third-party
   request, no render-blocking `@import`.
 - **Icons are inline SVG.** Glyphs like `⌕` are missing from many system fonts.
 - **The favicon is `public/favicon.svg`, not `app/icon.svg`.** Next's metadata route loader writes
   the absolute file path into a single-quoted string, so a checkout under a path containing an
-  apostrophe (`C:\Mark's Projects\course-load-planner`) fails to compile. Static files in `public/`
-  skip that loader.
+  apostrophe (`C:\\Mark's Projects\\course-load-planner`) fails to compile. Static files in
+  `public/` skip that loader.
 
 ## Accessibility
 
@@ -131,8 +136,9 @@ than throwing.
   page when "Clear load" removes its own button.
 - The view toggle exposes `aria-pressed`. Native `<button>` and `<a>` elements are used throughout;
   ARIA is added only where HTML has no equivalent.
-- Interactive targets are at least 36px high; most are 44px or more. All controls share one `:focus-visible` treatment;
-  the search field's ring is drawn on its wrapper so the focused control is always visible.
+- Interactive targets are at least 36px high; most are 44px or more. All controls share one
+  `:focus-visible` treatment; the search field's ring is drawn on its wrapper so the focused control
+  is always visible.
 - `prefers-reduced-motion` is respected. The search input is 16px on mobile so iOS does not zoom.
 - Light only by design: the palette is paper, not a dark-mode skin.
 
@@ -171,9 +177,8 @@ imported by the server page.
 
 ## Troubleshooting
 
-**`Module parse failed: Unexpected token` while compiling `src/app/icon.svg`.** The project path
-contains an apostrophe or a quote. Rename the folder, or keep the favicon in `public/` as this repo
-does.
+**Module parse failed while compiling `src/app/icon.svg`.** The project path contains an apostrophe
+or a quote. Rename the folder, or keep the favicon in `public/` as this repo does.
 
 **Fonts look like a fallback serif/sans.** The `@fontsource` packages were not installed. Run
 `npm install`.
