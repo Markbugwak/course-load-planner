@@ -141,13 +141,32 @@ test('responsive layouts stay usable without horizontal page overflow', async ({
     await expect(page.getByRole('heading', { name: 'Available courses' })).toBeVisible();
     await expect(page.getByRole('button', { name: /Enroll in course CPEPE361/ })).toBeVisible();
 
-    const dimensions = await page.evaluate(() => ({
-      viewport: document.documentElement.clientWidth,
-      content: document.documentElement.scrollWidth,
-    }));
+    const dimensions = await page.evaluate(() => {
+      const viewport = document.documentElement.clientWidth;
+      const offenders = [...document.querySelectorAll<HTMLElement>('body *')]
+        .map((element) => {
+          const rect = element.getBoundingClientRect();
+          return {
+            tag: element.tagName.toLowerCase(),
+            className: typeof element.className === 'string' ? element.className : '',
+            text: (element.innerText || '').replace(/\\s+/g, ' ').slice(0, 70),
+            left: Math.round(rect.left * 10) / 10,
+            right: Math.round(rect.right * 10) / 10,
+            width: Math.round(rect.width * 10) / 10,
+          };
+        })
+        .filter((element) => element.right > viewport + 1 || element.left < -1)
+        .sort((a, b) => b.right - a.right)
+        .slice(0, 12);
+      return {
+        viewport,
+        content: document.documentElement.scrollWidth,
+        offenders,
+      };
+    });
     expect(
       dimensions.content,
-      `Unexpected horizontal overflow at ${viewport.width}px viewport width`,
+      `Unexpected horizontal overflow at ${viewport.width}px viewport width. Offending elements: ${JSON.stringify(dimensions.offenders)}`,
     ).toBeLessThanOrEqual(dimensions.viewport);
 
     await page.getByRole('button', { name: /Enroll in course CPEPE361/ }).click();
