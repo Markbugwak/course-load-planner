@@ -18,10 +18,14 @@ export interface CoursePlannerProps {
 }
 
 type View = 'all' | 'enrolled';
+type DayFilter = 'any' | 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat';
+type SortOrder = 'code' | 'title' | 'units' | 'time';
 
 export default function CoursePlanner({ courses }: CoursePlannerProps) {
   const [query, setQuery] = useState('');
   const [view, setView] = useState<View>('all');
+  const [dayFilter, setDayFilter] = useState<DayFilter>('any');
+  const [sortOrder, setSortOrder] = useState<SortOrder>('code');
   /** The load as it was before "Clear load", kept so the action can be undone. */
   const [cleared, setCleared] = useState<ReadonlySet<string> | null>(null);
   const { ids } = useStudyLoad();
@@ -38,10 +42,16 @@ export default function CoursePlanner({ courses }: CoursePlannerProps) {
   const week = useMemo(() => buildWeek(courses, ids, conflicts), [courses, ids, conflicts]);
 
   const matches = useMemo(() => courses.filter((course) => matchesQuery(course, query)), [courses, query]);
-  const visible = useMemo(
-    () => (view === 'enrolled' ? matches.filter((course) => ids.has(course.id)) : matches),
-    [view, matches, ids],
-  );
+  const filtered = useMemo(() => matches.filter((course) => dayFilter === 'any' || course.meeting.days.includes(dayFilter)), [matches, dayFilter]);
+  const visible = useMemo(() => {
+    const selected = view === 'enrolled' ? filtered.filter((course) => ids.has(course.id)) : filtered;
+    return [...selected].sort((a, b) => {
+      if (sortOrder === 'title') return a.title.localeCompare(b.title);
+      if (sortOrder === 'units') return b.units - a.units || a.code.localeCompare(b.code);
+      if (sortOrder === 'time') return a.meeting.start - b.meeting.start || a.code.localeCompare(b.code);
+      return a.code.localeCompare(b.code);
+    });
+  }, [view, filtered, ids, sortOrder]);
 
   const handleClear = () => {
     setCleared(new Set(ids));
@@ -107,6 +117,24 @@ export default function CoursePlanner({ courses }: CoursePlannerProps) {
 
           <div className="tools">
             <SearchField value={query} onChange={setQuery} />
+            <div className="catalog-controls">
+              <label className="catalog-select">
+                <span>Day</span>
+                <select value={dayFilter} onChange={(event) => setDayFilter(event.target.value as DayFilter)} aria-label="Filter courses by day">
+                  <option value="any">Any day</option>
+                  {(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const).map((day) => <option key={day} value={day}>{day}</option>)}
+                </select>
+              </label>
+              <label className="catalog-select">
+                <span>Sort</span>
+                <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as SortOrder)} aria-label="Sort courses">
+                  <option value="code">Course code</option>
+                  <option value="title">Course title</option>
+                  <option value="units">Units (high to low)</option>
+                  <option value="time">Start time</option>
+                </select>
+              </label>
+            </div>
 
             <div className="segmented" role="group" aria-label="Which courses to show">
               <button type="button" aria-pressed={view === 'all'} onClick={() => setView('all')}>
@@ -128,19 +156,19 @@ export default function CoursePlanner({ courses }: CoursePlannerProps) {
             </ul>
           )}
 
-          {visible.length === 0 && matches.length === 0 && (
+          {visible.length === 0 && filtered.length === 0 && (
             <div className="empty">
               <p>
-                No course matches <strong>“{query.trim()}”</strong>.
+                No courses match your search and day filter.
               </p>
               <p className="empty-hint">Try a course code, part of a title, a room, or a day like Thu.</p>
-              <button type="button" className="btn btn-outline" onClick={() => setQuery('')}>
+              <button type="button" className="btn btn-outline" onClick={() => { setQuery(''); setDayFilter('any'); }}>
                 Clear search
               </button>
             </div>
           )}
 
-          {visible.length === 0 && matches.length > 0 && (
+          {visible.length === 0 && filtered.length > 0 && (
             <div className="empty">
               <p>{query.trim() ? 'None of the matching courses are in your load.' : 'Your load is empty.'}</p>
               <p className="empty-hint">Enroll in a course and it will be listed here.</p>
@@ -149,6 +177,7 @@ export default function CoursePlanner({ courses }: CoursePlannerProps) {
                 className="btn btn-outline"
                 onClick={() => {
                   setQuery('');
+                  setDayFilter('any');
                   setView('all');
                 }}
               >
