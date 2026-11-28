@@ -19,9 +19,15 @@ export function searchableText(course: Course): string {
     course.title,
     course.where,
     course.meets,
-    // A course can meet in more than one room, so each meeting's own room is
-    // indexed too. `?? []` keeps this null-safe for the unscheduled majority.
-    ...(course.meetings ?? []).flatMap((meeting) => [meeting.room, meeting.days.join(' ')]),
+    course.scheduleCode ?? '',
+    course.scheduleTitle ?? '',
+    // A course can meet in more than one room/component, so index each meeting.
+    // `?? []` keeps this null-safe for courses without a published schedule.
+    ...(course.meetings ?? []).flatMap((meeting) => [
+      meeting.room,
+      meeting.component ?? '',
+      meeting.days.join(' '),
+    ]),
     ...course.electiveOptions.flatMap((option) => [option.code, option.title]),
   ].join(' ');
 }

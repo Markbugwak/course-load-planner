@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { meetingLocationLabel } from '@/data/curriculum';
 import {
   formatDays,
   formatRange,
@@ -33,7 +34,6 @@ export interface WeekScheduleProps {
  * reader user on focus.
  */
 export default function WeekSchedule({ week, count, scheduled, ready }: WeekScheduleProps) {
-  const hasExample = week.days.some(({ items }) => items.some(({ course }) => course.isExampleSchedule));
   const hours: number[] = [];
   for (let minute = week.start; minute <= week.end; minute += 60) hours.push(minute);
 
@@ -46,9 +46,7 @@ export default function WeekSchedule({ week, count, scheduled, ready }: WeekSche
     <section className="week" id="week" aria-labelledby="week-heading">
       <div className="section-head">
         <h2 id="week-heading">Your week</h2>
-        {hasExample ? (
-          <p className="section-note">Example block for illustration only — not an official schedule.</p>
-        ) : scheduled > 0 ? (
+        {scheduled > 0 ? (
           <p className="section-note">Overlapping classes sit side by side and are marked.</p>
         ) : null}
       </div>
@@ -90,17 +88,15 @@ export default function WeekSchedule({ week, count, scheduled, ready }: WeekSche
                   {items.map(({ course, meeting, lane, lanes, clash }) => {
                     const box = blockBox(meeting, week.start, week.end);
                     const detail = [
-                      `${course.code} ${course.title}`,
+                      `${course.scheduleCode ?? course.code} ${course.scheduleTitle ?? course.title}`,
                       `${formatDays(meeting.days)} ${formatRange(meeting.start, meeting.end)}`,
-                      course.where,
-                      ...(course.isExampleSchedule ? ['Example only — not an official schedule'] : []),
+                      meetingLocationLabel(meeting),
                     ].join(', ');
                     return (
                       <li
                         key={course.id}
                         className="week-block"
                         data-clash={clash}
-                        data-example={course.isExampleSchedule || undefined}
                         data-lanes={lanes}
                         title={detail}
                         aria-describedby={`week-detail-${course.id}`}
@@ -119,13 +115,13 @@ export default function WeekSchedule({ week, count, scheduled, ready }: WeekSche
                       >
                         <span className="week-head">
                           {clash && <AlertIcon />}
-                          <span className="week-code">{course.code}</span>
+                          <span className="week-code">{course.scheduleCode ?? course.code}</span>
                           {clash && <span className="sr-only"> (clashes)</span>}
                         </span>
                         <span className="week-time">
                           {formatRange(meeting.start, meeting.end)}
                         </span>
-                        <span className="week-where">{course.where}</span>
+                        <span className="week-where">{meetingLocationLabel(meeting)}</span>
                         {clash && (
                           <span className="week-clash-label" aria-hidden="true">
                             Clash

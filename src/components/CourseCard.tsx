@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
   coursesForTerm,
   meetsLabel,
-  whereLabel,
   type Course,
   type Meeting,
   type TermId,
@@ -24,10 +23,11 @@ export interface CourseCardProps {
   /** null until the university publishes a room. Never a guess. */
   room: string | null;
   section: string | null;
+  where: string;
   /** null until the university publishes meeting times. */
   meetings: Meeting[] | null;
-  /** True only for the clearly labelled illustrative schedule sample. */
-  isExampleSchedule?: boolean;
+  scheduleCode?: string;
+  scheduleTitle?: string;
   /** For an elective slot, the subjects that may fill it. */
   electiveOptions: { code: string; title: string }[];
   /** Which term this course belongs to, so the card can see its peers. */
@@ -53,8 +53,10 @@ export default function CourseCard({
   labUnits,
   room,
   section,
+  where,
   meetings,
-  isExampleSchedule = false,
+  scheduleCode,
+  scheduleTitle,
   electiveOptions,
   termId,
 }: CourseCardProps) {
@@ -76,8 +78,9 @@ export default function CourseCard({
       room,
       section,
       meetings,
-      isExampleSchedule,
-      where: whereLabel(room, section),
+      scheduleCode,
+      scheduleTitle,
+      where,
       meets: meetsLabel(meetings),
       electiveOptions,
       prereq: [],
@@ -93,8 +96,10 @@ export default function CourseCard({
       units,
       room,
       section,
+      where,
       meetings,
-      isExampleSchedule,
+      scheduleCode,
+      scheduleTitle,
       electiveOptions,
     ],
   );
@@ -136,8 +141,9 @@ export default function CourseCard({
   const wouldClash = !enrolled && conflicts.length > 0;
   const showWouldClash = wouldClash && hint;
   const scheduled = meetingsOf(course).length > 0;
-  const electiveLine =
-    electiveOptions.length > 0
+  const electiveLine = scheduleCode
+    ? `Scheduled option: ${scheduleCode} — ${scheduleTitle ?? title}`
+    : electiveOptions.length > 0
       ? `Options: ${electiveOptions.map((option) => option.code).join(', ')}`
       : null;
 
@@ -177,7 +183,7 @@ export default function CourseCard({
           <dt>Where</dt>
           <dd className="course-where">
             <span className="course-where-text" data-tba={!scheduled || undefined}>
-              {whereLabel(room, section)}
+              {where}
             </span>
             {!scheduled && <span className="meta-chip">TBA</span>}
           </dd>
@@ -189,10 +195,6 @@ export default function CourseCard({
           </dd>
         </div>
       </dl>
-
-      {isExampleSchedule && (
-        <p className="schedule-example-note">Example schedule only — not official.</p>
-      )}
 
       <p className="course-kind">
         {labUnits > 0 ? `${lecUnits} lec · ${labUnits} lab` : `${lecUnits} lecture`}
