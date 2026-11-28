@@ -11,18 +11,19 @@ export interface SearchFieldProps {
 export default function SearchField({ value, onChange }: SearchFieldProps) {
   const input = useRef<HTMLInputElement>(null);
 
-  // "/" focuses the search box, the way it does in most catalogues.
+  // "/" and Ctrl/Cmd+K focus search from anywhere outside a text-editing control.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
-
       const target = event.target as HTMLElement | null;
       const isTyping =
         target instanceof HTMLInputElement ||
         target instanceof HTMLTextAreaElement ||
         target?.isContentEditable;
 
-      if (isTyping) return;
+      const slashShortcut = event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey;
+      const searchShortcut = event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey) && !event.altKey;
+
+      if ((!slashShortcut && !searchShortcut) || isTyping) return;
 
       event.preventDefault();
       input.current?.focus();
@@ -55,7 +56,7 @@ export default function SearchField({ value, onChange }: SearchFieldProps) {
         }}
         placeholder="Search code, title, room or day"
         aria-label="Search courses"
-        aria-keyshortcuts="/"
+        aria-keyshortcuts="/ Control+k Meta+k"
         autoComplete="off"
         spellCheck={false}
         enterKeyHint="search"
