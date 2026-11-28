@@ -10,7 +10,7 @@ export interface ConflictNoticeProps {
 
 /**
  * Says plainly which two classes overlap, when, and for how long, and offers
- * the one thing a student can do about it: drop either class.
+ * the one thing a student can do about it: remove either class from the plan.
  */
 export default function ConflictNotice({ clashes }: ConflictNoticeProps) {
   if (clashes.length === 0) return null;
@@ -28,7 +28,7 @@ export default function ConflictNotice({ clashes }: ConflictNoticeProps) {
             <p>
               <strong>{a.code}</strong> {a.title} and <strong>{b.code}</strong> {b.title} both meet on{' '}
               {formatDays(overlap.days)} from {formatRange(overlap.start, overlap.end)} (
-              {overlap.end - overlap.start} min). Drop one to clear it.
+              {overlap.end - overlap.start} min). Remove one to clear it.
             </p>
             <div className="notice-actions">
               {[a, b].map((course) => (
@@ -38,7 +38,7 @@ export default function ConflictNotice({ clashes }: ConflictNoticeProps) {
                   className="btn btn-outline"
                   onClick={() => setCourse(course.id, false)}
                 >
-                  Drop {course.code}
+                  Remove {course.code}
                 </button>
               ))}
             </div>

@@ -2,14 +2,15 @@
 
 import { Children, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Course } from '@/data/courses';
-import { clearLoad, restoreLoad, useStudyLoad } from '@/lib/enrollment';
-import { buildWeek, countClashes, findConflicts, listClashes, summarize } from '@/lib/schedule';
+import { clearLoad, getLastAction, restoreLoad, useStudyLoad } from '@/lib/enrollment';
+import { WEEKDAYS, buildWeek, countClashes, findConflicts, listClashes, summarize } from '@/lib/schedule';
 import { matchesQuery } from '@/lib/search';
 import ConflictNotice from './ConflictNotice';
+import { CheckIcon } from './Icons';
 import SearchField from './SearchField';
 import SiteFooter from './SiteFooter';
 import SiteHeader from './SiteHeader';
-import StudyLoadBar from './StudyLoadBar';
+import StudyLoadBar, { type PlannerPanel } from './StudyLoadBar';
 import WeekSchedule from './WeekSchedule';
 
 export interface CoursePlannerProps {
@@ -31,34 +32,52 @@ export default function CoursePlanner({ courses, children }: CoursePlannerProps)
   const [view, setView] = useState<View>('all');
   const [dayFilter, setDayFilter] = useState<DayFilter>('any');
   const [sortOrder, setSortOrder] = useState<SortOrder>('code');
+  const [panel, setPanel] = useState<PlannerPanel>('courses');
   /** The load as it was before "Clear load", kept so the action can be undone. */
   const [cleared, setCleared] = useState<ReadonlySet<string> | null>(null);
-  const { ids } = useStudyLoad();
+  const [removed, setRemoved] = useState<string | null>(null);
+  const { ids, revision } = useStudyLoad();
 
-  // Enrolling in anything new makes the old "Undo" stale, so retire it.
   useEffect(() => {
     if (cleared && ids.size > 0) setCleared(null);
   }, [ids, cleared]);
 
-  // Cache derived planner data so search/view-only changes don't rebuild the schedule or conflicts.
+  useEffect(() => {
+    const action = getLastAction();
+    if (action?.type === 'remove') setRemoved(action.id);
+    else if (action?.type === 'add' || action?.type === 'clear' || action?.type === 'restore') {
+      setRemoved(null);
+    }
+  }, [revision]);
+
+  useEffect(() => {
+    if (!removed) return;
+    const timer = window.setTimeout(() => setRemoved(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [removed]);
+
   const load = useMemo(() => summarize(courses, ids), [courses, ids]);
   const conflicts = useMemo(() => findConflicts(courses, ids), [courses, ids]);
   const clashes = useMemo(() => listClashes(courses, ids), [courses, ids]);
   const week = useMemo(() => buildWeek(courses, ids, conflicts), [courses, ids, conflicts]);
   const clashCount = countClashes(conflicts);
 
-  /**
-   * Slot the server-rendered cards by course id. `children` arrives in the same
-   * order as `courses` because the page maps that array in order, so position
-   * alone identifies a card — no key parsing, no duplicated rendering.
-   */
   const cards = useMemo(() => {
     const rendered = Children.toArray(children);
     return new Map(courses.map((course, index) => [course.id, rendered[index]]));
   }, [children, courses]);
 
+  const byId = useMemo(() => new Map(courses.map((course) => [course.id, course])), [courses]);
+  const offeredDays = useMemo(
+    () => WEEKDAYS.filter((day) => courses.some((course) => course.meeting.days.includes(day))),
+    [courses],
+  );
+
   const matches = useMemo(() => courses.filter((course) => matchesQuery(course, query)), [courses, query]);
-  const filtered = useMemo(() => matches.filter((course) => dayFilter === 'any' || course.meeting.days.includes(dayFilter)), [matches, dayFilter]);
+  const filtered = useMemo(
+    () => matches.filter((course) => dayFilter === 'any' || course.meeting.days.includes(dayFilter)),
+    [matches, dayFilter],
+  );
   const visible = useMemo(() => {
     const selected = view === 'enrolled' ? filtered.filter((course) => ids.has(course.id)) : filtered;
     return [...selected].sort((a, b) => {
@@ -71,13 +90,29 @@ export default function CoursePlanner({ courses, children }: CoursePlannerProps)
 
   const handleClear = () => {
     setCleared(new Set(ids));
+    setRemoved(null);
     clearLoad();
   };
 
-  const handleUndo = () => {
+  const handleUndoClear = () => {
     if (cleared) restoreLoad(cleared);
     setCleared(null);
   };
+
+  const handleUndoRemove = () => {
+    if (removed) restoreLoad(new Set([removed]));
+    setRemoved(null);
+  };
+
+  const removedCourse = removed ? byId.get(removed) : undefined;
+  const emptyPlan = view === 'enrolled' && load.count === 0;
+  const noFilterMatches = visible.length === 0 && !emptyPlan;
+  const filterSummary = [
+    query.trim() ? `“${query.trim()}”` : null,
+    dayFilter !== 'any' ? dayFilter : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <main id="top">
@@ -85,23 +120,20 @@ export default function CoursePlanner({ courses, children }: CoursePlannerProps)
         Skip to courses
       </a>
 
-      <SiteHeader
-        active="planner"
-        inPage={[
-          { href: '#catalog', label: 'Courses' },
-          { href: '#week', label: 'Your week' },
-        ]}
-      />
+      <SiteHeader active="planner" />
 
       <StudyLoadBar
         count={load.count}
         units={load.units}
         clashes={clashCount}
         onClear={handleClear}
+        panel={panel}
+        onPanelChange={setPanel}
       />
 
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        Study load updated: {load.count} {load.count === 1 ? 'course' : 'courses'}, {load.units} {load.units === 1 ? 'unit' : 'units'}.
+        Study load updated: {load.count} {load.count === 1 ? 'course' : 'courses'}, {load.units}{' '}
+        {load.units === 1 ? 'unit' : 'units'}.
         {clashCount > 0
           ? ` ${clashCount} schedule ${clashCount === 1 ? 'clash' : 'clashes'} detected.`
           : ' No schedule clashes.'}
@@ -117,91 +149,112 @@ export default function CoursePlanner({ courses, children }: CoursePlannerProps)
             classes that overlap are flagged as you go.
           </p>
           <p className="data-note" role="note">
-            <strong>Sample schedule:</strong> course offerings, sections, rooms, and meeting times are illustrative. Confirm official details with CIT–U before planning your enrolment.
+            <strong>Sample schedule:</strong> course offerings, sections, rooms, and meeting times are
+            illustrative. Confirm official details with CIT–U before planning your enrolment.
           </p>
         </section>
 
         <ConflictNotice clashes={clashes} />
 
-        <section className="catalog" id="catalog" aria-labelledby="catalog-heading">
-          <div className="section-head">
-            <h2 id="catalog-heading">Available courses</h2>
-            <p className="section-note" role="status">
-              Showing {visible.length} of {courses.length}
-            </p>
-          </div>
-
-          <div className="tools">
-            <SearchField value={query} onChange={setQuery} />
-            <div className="catalog-controls">
-              <label className="catalog-select">
-                <span>Day</span>
-                <select value={dayFilter} onChange={(event) => setDayFilter(event.target.value as DayFilter)} aria-label="Filter courses by day">
-                  <option value="any">Any day</option>
-                  {(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const).map((day) => <option key={day} value={day}>{day}</option>)}
-                </select>
-              </label>
-              <label className="catalog-select">
-                <span>Sort</span>
-                <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as SortOrder)} aria-label="Sort courses">
-                  <option value="code">Course code</option>
-                  <option value="title">Course title</option>
-                  <option value="units">Units (high to low)</option>
-                  <option value="time">Start time</option>
-                </select>
-              </label>
-            </div>
-
-            <div className="segmented" role="group" aria-label="Which courses to show">
-              <button type="button" aria-pressed={view === 'all'} onClick={() => setView('all')}>
-                All courses
-              </button>
-              <button type="button" aria-pressed={view === 'enrolled'} onClick={() => setView('enrolled')}>
-                In my load <span className="segmented-count">{load.count}</span>
-              </button>
-            </div>
-          </div>
-
-          {visible.length > 0 && (
-            <ul className="course-grid">
-              {visible.map((course) => (
-                <li key={course.id}>{cards.get(course.id)}</li>
-              ))}
-            </ul>
-          )}
-
-          {visible.length === 0 && filtered.length === 0 && (
-            <div className="empty">
-              <p>
-                No courses match your search and day filter.
+        <div className="planner-body" data-panel={panel}>
+          <section className="catalog" id="catalog" aria-labelledby="catalog-heading">
+            <div className="section-head">
+              <h2 id="catalog-heading">Available courses</h2>
+              <p className="section-note" role="status">
+                {view === 'enrolled'
+                  ? `${load.count} ${load.count === 1 ? 'course' : 'courses'} in your plan`
+                  : `Showing ${visible.length} of ${courses.length}`}
               </p>
-              <p className="empty-hint">Try a course code, part of a title, a room, or a day like Thu.</p>
-              <button type="button" className="btn btn-outline" onClick={() => { setQuery(''); setDayFilter('any'); }}>
-                Clear search
-              </button>
             </div>
-          )}
 
-          {visible.length === 0 && filtered.length > 0 && (
-            <div className="empty">
-              <p>{query.trim() ? 'None of the matching courses are in your load.' : 'Your load is empty.'}</p>
-              <p className="empty-hint">Enroll in a course and it will be listed here.</p>
-              <button
-                type="button"
-                className="btn btn-outline"
-                onClick={() => {
-                  setQuery('');
-                  setDayFilter('any');
-                  setView('all');
-                }}
-              >
-                Reset filters
-              </button>
+            <div className="tools">
+              <SearchField value={query} onChange={setQuery} />
+              <div className="catalog-controls">
+                <label className="catalog-select">
+                  <span>Day</span>
+                  <select
+                    value={dayFilter}
+                    onChange={(event) => setDayFilter(event.target.value as DayFilter)}
+                    aria-label="Filter courses by day"
+                  >
+                    <option value="any">Any day</option>
+                    {offeredDays.map((day) => (
+                      <option key={day} value={day}>
+                        {day}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="catalog-select">
+                  <span>Sort</span>
+                  <select
+                    value={sortOrder}
+                    onChange={(event) => setSortOrder(event.target.value as SortOrder)}
+                    aria-label="Sort courses"
+                  >
+                    <option value="code">Course code</option>
+                    <option value="title">Course title</option>
+                    <option value="units">Units (high to low)</option>
+                    <option value="time">Start time</option>
+                  </select>
+                </label>
+              </div>
+
+              <div className="segmented" role="group" aria-label="Which courses to show">
+                <button type="button" aria-pressed={view === 'all'} onClick={() => setView('all')}>
+                  {view === 'all' ? <CheckIcon /> : null}
+                  All courses
+                </button>
+                <button type="button" aria-pressed={view === 'enrolled'} onClick={() => setView('enrolled')}>
+                  {view === 'enrolled' ? <CheckIcon /> : null}
+                  In my load <span className="segmented-count">{load.count}</span>
+                </button>
+              </div>
             </div>
-          )}
-        </section>
 
-        <WeekSchedule week={week} count={load.count} />
+            {visible.length > 0 && (
+              <ul className="course-grid">
+                {visible.map((course) => (
+                  <li key={course.id}>{cards.get(course.id)}</li>
+                ))}
+              </ul>
+            )}
+
+            {emptyPlan && (
+              <div className="empty">
+                <p className="empty-title">Nothing in your plan yet.</p>
+                <p className="empty-hint">Add a course to start building your semester.</p>
+                <button type="button" className="btn btn-brand" onClick={() => setView('all')}>
+                  Browse all courses
+                </button>
+              </div>
+            )}
+
+            {noFilterMatches && (
+              <div className="empty">
+                <p className="empty-title">No courses match your filters.</p>
+                <p className="empty-hint">
+                  {filterSummary
+                    ? `Nothing matched ${filterSummary}.`
+                    : 'Try a course code, part of a title, a room, or a day like Thu.'}
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => {
+                    setQuery('');
+                    setDayFilter('any');
+                    setSortOrder('code');
+                  }}
+                >
+                  Reset filters
+                </button>
+              </div>
+            )}
+          </section>
+
+          <WeekSchedule week={week} count={load.count} />
+        </div>
       </div>
 
       <SiteFooter />
@@ -211,10 +264,24 @@ export default function CoursePlanner({ courses, children }: CoursePlannerProps)
           <p>
             Removed {cleared.size} {cleared.size === 1 ? 'course' : 'courses'} from your load.
           </p>
-          <button type="button" className="btn btn-toast" onClick={handleUndo} autoFocus>
+          <button type="button" className="btn btn-toast" onClick={handleUndoClear} autoFocus>
             Undo
           </button>
           <button type="button" className="btn btn-toast" onClick={() => setCleared(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {!cleared && removedCourse && (
+        <div className="toast" role="status">
+          <p>
+            Removed {removedCourse.code} · Undo
+          </p>
+          <button type="button" className="btn btn-toast" onClick={handleUndoRemove} autoFocus>
+            Undo
+          </button>
+          <button type="button" className="btn btn-toast" onClick={() => setRemoved(null)}>
             Dismiss
           </button>
         </div>

@@ -1,10 +1,12 @@
 import Link from 'next/link';
+import LogoMark from './LogoMark';
 import { CURRICULUM_DEGREE, CURRICULUM_YEAR, allCurriculumCodes, curriculumUnits } from '@/data/curriculum';
 import { STANDARD_LOAD_UNITS } from '@/data/courses';
 
 const links = [
   { href: '/courses', label: 'Planner' },
   { href: '/curriculum', label: 'Curriculum' },
+  { href: '/courses#week', label: 'Your week' },
 ];
 
 /**
@@ -19,9 +21,9 @@ export default function SiteFooter() {
   const curriculum = curriculumUnits();
 
   const facts = [
-    { label: 'Standard load', value: `${STANDARD_LOAD_UNITS} units` },
-    { label: 'Curriculum total', value: `${curriculum.total} units` },
-    { label: 'Subjects', value: String(allCurriculumCodes.length) },
+    { label: 'Standard load', value: `${STANDARD_LOAD_UNITS} units`, href: '/curriculum' },
+    { label: 'Curriculum total', value: `${curriculum.total} units`, href: '/curriculum' },
+    { label: 'Subjects', value: String(allCurriculumCodes.length), href: '/curriculum' },
   ];
 
   return (
@@ -29,9 +31,7 @@ export default function SiteFooter() {
       <div className="shell footer-inner">
         <div className="footer-brand">
           <Link className="footer-wordmark" href="/">
-            <span className="wordmark-mark" aria-hidden="true">
-              C/P
-            </span>
+            <LogoMark className="logo-mark" />
             Course Load Planner
           </Link>
           <p className="footer-tag">
@@ -53,7 +53,9 @@ export default function SiteFooter() {
           {facts.map((fact) => (
             <div key={fact.label}>
               <dt>{fact.label}</dt>
-              <dd>{fact.value}</dd>
+              <dd>
+                <Link href={fact.href}>{fact.value}</Link>
+              </dd>
             </div>
           ))}
         </dl>

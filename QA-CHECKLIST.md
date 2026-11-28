@@ -10,21 +10,25 @@ Use this checklist before presenting or releasing the Course Load Planner. Autom
 
 ## Desktop (Chrome/Edge)
 - [ ] Landing page and course-planner route load without console errors.
-- [ ] Enroll and drop each course; summary count and unit total update correctly.
-- [ ] Select overlapping courses; clash details, course cards, and timetable agree.
+- [ ] Add and remove each course; summary count and unit total update correctly.
+- [ ] Select overlapping courses (CPE361 + CPE363); conflict details, course cards, and timetable agree.
+- [ ] Hover/focus Add to plan on CPE363 while CPE361 is in the plan; "Would clash" preview appears and adding is still allowed.
 - [ ] Back-to-back classes are not incorrectly marked as clashes.
-- [ ] Search by code, title, section, room, and day; clear search restores results.
+- [ ] Search by code, title, section, room, and day; Clear filters restores results.
 - [ ] Toggle All courses / In my load; empty states provide useful next steps.
+- [ ] Remove one course, press Undo within 5 seconds; the course returns.
 - [ ] Clear load, Undo, and Dismiss; verify the restored selection and totals.
 - [ ] Refresh and revisit; saved load persists.
-- [ ] Keyboard-only: skip link, navigation, search, toggles, enrol/drop, clear/undo; visible focus.
-- [ ] No horizontal overflow at 1280px and 1024px viewport widths.
+- [ ] Add ES085 (08:00); the week grid includes 08:00.
+- [ ] Add the full catalog (22 units); bar says "4 units over the standard load".
+- [ ] Keyboard-only: skip link, navigation, search, toggles, add/remove, clear/undo; visible focus.
+- [ ] No horizontal overflow at 1440px, 1280px, 1024px, 768px, and 375px viewport widths.
 
-## Mobile (at least 390px wide)
-- [ ] No horizontal scrolling or clipped controls.
-- [ ] Sticky load summary remains usable.
+## Mobile (at least 375px wide)
+- [ ] No horizontal page scrolling or clipped controls. Week grid may scroll internally.
+- [ ] Sticky load summary stays on two lines.
+- [ ] Courses | Week toggle switches the panel.
 - [ ] Course cards, search and segmented control are usable by touch.
-- [ ] Schedule changes to agenda layout and is readable.
 - [ ] Keyboard focus and reduced-motion preference are respected.
 
 ## Accessibility spot-check
