@@ -2014,9 +2014,11 @@ ol {
 }
 
 @media (max-width: 420px) {
-  /* Keep a little more usable width on the smallest phones. */
+  /* Keep a little more usable width on the smallest phones. Override the
+     variable, not the padding: the footer bleeds out by --pad-shell, so
+     overriding padding-inline alone leaves it 4px wider than the viewport. */
   .shell {
-    padding-inline: 16px;
+    --pad-shell: 16px;
   }
 
   .nav {
