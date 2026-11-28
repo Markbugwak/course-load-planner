@@ -39,7 +39,9 @@ Use this checklist before presenting or releasing the Course Load Planner. Autom
 
 ## Performance review
 - [ ] Verify search and view toggles do not trigger unnecessary schedule/conflict recomputation (memoized derived state).
-- [ ] Run the synthetic 1,000-course search-resilience checks (`npm run check`).\n- [ ] Check browser responsiveness with a larger course catalog before release; this sample dataset is small.\n- [ ] Measure real interaction responsiveness in the target browser; automated synthetic checks are not a substitute for profiling.
+- [ ] Run the synthetic 1,000-course search-resilience checks (`npm run check`).
+- [ ] Check browser responsiveness with a larger course catalog before release; this sample dataset is small.
+- [ ] Measure real interaction responsiveness in the target browser; automated synthetic checks are not a substitute for profiling.
 
 ## Security and repository hygiene
 - [ ] No secrets, credentials, or private student data are present in the repository.
