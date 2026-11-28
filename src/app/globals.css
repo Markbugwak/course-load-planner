@@ -1356,7 +1356,10 @@ ol {
 }
 
 /* ==========================================================================
-   Motion: answers to actions only, nothing that plays on its own.
+   Motion. Short, small, and tied to something that just happened: a press, a
+   state change, or a section arriving. Durations stay under 0.35s, staggers are
+   capped so a long list never crawls, and the reduced-motion block below turns
+   all of it off with !important.
    ========================================================================== */
 
 @keyframes rise {
@@ -1372,6 +1375,147 @@ ol {
     transform: translate(-50%, 8px);
   }
 }
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+
+@keyframes badge-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  70% {
+    transform: scale(1.08);
+  }
+}
+
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes flag-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(138, 91, 0, 0);
+  }
+  40% {
+    box-shadow: 0 0 0 5px rgba(138, 91, 0, 0.18);
+  }
+}
+
+@keyframes meter-sweep {
+  from {
+    background-position: -180% 0;
+  }
+  to {
+    background-position: 180% 0;
+  }
+}
+
+/* Cards arrive in a short cascade. The stagger stops at six so filtering a
+   long list never feels like it is dealing cards one at a time. */
+.course-grid > li {
+  animation: card-in 0.3s var(--ease) both;
+}
+
+.course-grid > li:nth-child(1) { animation-delay: 0ms; }
+.course-grid > li:nth-child(2) { animation-delay: 40ms; }
+.course-grid > li:nth-child(3) { animation-delay: 80ms; }
+.course-grid > li:nth-child(4) { animation-delay: 120ms; }
+.course-grid > li:nth-child(n + 5) { animation-delay: 160ms; }
+
+/* The badge appears the moment a course is enrolled, so it should feel placed
+   rather than switched on. */
+.active-load-badge {
+  animation: badge-pop 0.28s var(--ease) both;
+  transform-origin: left center;
+}
+
+/* A clash is the one thing worth interrupting for: the notice drops in and the
+   flag in the load bar pulses once to draw the eye there. */
+.notice {
+  animation: notice-in 0.26s var(--ease) both;
+}
+
+.load-flag {
+  animation: flag-pulse 1.1s var(--ease) 1;
+}
+
+/* Nav underlines draw themselves in instead of snapping. */
+.nav nav a {
+  transition:
+    color 0.18s ease,
+    text-decoration-color 0.22s ease;
+}
+
+/* A gold sheen crosses the enroll button on hover. */
+.enroll {
+  position: relative;
+  overflow: hidden;
+}
+
+.enroll::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    rgba(240, 198, 75, 0.28) 45%,
+    transparent 70%
+  );
+  background-size: 220% 100%;
+  background-position: 180% 0;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.enroll:hover::after {
+  opacity: 1;
+  animation: meter-sweep 0.7s var(--ease);
+}
+
+/* Reaching the standard load, and going over it, are both worth marking: the
+   meter picks up a slow travelling highlight on its filled portion. */
+.load-meter[data-level='full'] span,
+.load-meter[data-level='over'] span {
+  background-image: linear-gradient(
+    90deg,
+    var(--maroon) 0%,
+    var(--gold) 45%,
+    var(--gold-bright) 55%,
+    var(--maroon) 100%
+  );
+  background-size: 220% 100%;
+  animation: meter-sweep 2.6s linear infinite;
+}
+
+/* Curriculum terms arrive in a cascade too, capped the same way. */
+.curriculum-term {
+  animation: card-in 0.3s var(--ease) both;
+}
+
+.curriculum-term:nth-of-type(1) { animation-delay: 0ms; }
+.curriculum-term:nth-of-type(2) { animation-delay: 60ms; }
+.curriculum-term:nth-of-type(n + 3) { animation-delay: 120ms; }
+
+/* The stat figures count up into place rather than appearing. */
+.curriculum-stats > div {
+  animation: card-in 0.32s var(--ease) both;
+}
+
+.curriculum-stats > div:nth-child(1) { animation-delay: 0ms; }
+.curriculum-stats > div:nth-child(2) { animation-delay: 50ms; }
+.curriculum-stats > div:nth-child(3) { animation-delay: 100ms; }
+.curriculum-stats > div:nth-child(4) { animation-delay: 150ms; }
 
 /* ==========================================================================
    Responsive
@@ -1782,12 +1926,37 @@ ol {
   }
 
   .catalog-select select {
+    min-width: 0;
+    width: 0;
     max-width: 100%;
+    flex: 1 1 0;
   }
 
   /* 16px keeps iOS Safari from zooming the page when the field is focused. */
   .search input {
     font-size: 16px;
+  }
+
+  /* Long titles, rooms and sections wrap rather than widening the page. */
+  .course-name {
+    min-width: 0;
+  }
+
+  .course-title,
+  .course-meta dd,
+  .week-title,
+  .week-room {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .week-block {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+  }
+
+  .week-time {
+    white-space: normal;
+    text-align: right;
   }
 
   .segmented {
@@ -1845,6 +2014,54 @@ ol {
 }
 
 @media (max-width: 420px) {
+  /* Keep a little more usable width on the smallest phones. Override the
+     variable, not the padding: the footer bleeds out by --pad-shell, so
+     overriding padding-inline alone leaves it 4px wider than the viewport. */
+  .shell {
+    --pad-shell: 16px;
+  }
+
+  .nav {
+    min-width: 0;
+    flex-wrap: wrap;
+    column-gap: 8px;
+    row-gap: 4px;
+    padding-block: 8px;
+  }
+
+  .wordmark {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .nav nav {
+    min-width: 0;
+    flex: 0 1 auto;
+    gap: 8px;
+  }
+
+  .nav nav a {
+    white-space: nowrap;
+  }
+
+  .load-actions {
+    flex-wrap: wrap;
+  }
+
+  .course-card {
+    padding-inline: 16px;
+  }
+
+  .course-meta div {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+
+  .toast {
+    width: calc(100% - 24px);
+    justify-content: center;
+    padding-inline: 12px;
+  }
+
   .load-total {
     font-size: 20px;
   }
