@@ -25,7 +25,7 @@ test('search filters the course catalog and can be cleared', async ({ page }) =>
   const search = page.getByRole('searchbox', { name: 'Search courses' });
   await search.fill('ES085');
   await expect(page.locator('.course-card')).toHaveCount(1);
-  await expect(page.getByText('ES085', { exact: true })).toBeVisible();
+  await expect(page.locator('.course-code').filter({ hasText: 'ES085' })).toBeVisible();
   await page.getByRole('button', { name: 'Clear search' }).click();
   await expect(page.locator('.course-card')).toHaveCount(4);
 });
