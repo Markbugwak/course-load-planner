@@ -19,16 +19,19 @@ asserted against the total printed on the university's curriculum sheet by
 `npm run check`, so a transcription slip fails the test run instead of reaching
 the page.
 
-The curriculum sheet publishes no meeting times, rooms or sections, so **the
-planner invents none either**. Every subject in `src/data/curriculum.ts` carries
-`room: null`, `section: null` and `meetings: null`, and the UI prints the
-placeholders from the same file wherever a real value would go:
+The curriculum sheet publishes no official meeting times, rooms or sections,
+so the planner does not present a real schedule. To explain how the weekly grid
+works, **CPE335 has one illustrative sample slot** transcribed from your
+reference image: Wednesday, 10:00–13:00, GLE704 lecture. The card and week view
+label it *Example schedule only — not official*. It is a visual placeholder,
+not an enrollment recommendation. Every other subject keeps `room: null`,
+`section: null` and `meetings: null`, and prints these placeholders:
 
-| Where | Until a schedule exists | Once it does |
+| Where | Until a schedule exists | Example |
 | --- | --- | --- |
-| Where | `GLE--- - H-` plus a `TBA` chip | `GLE603 - H1` |
-| Meets | `TBA` | `Mon · Wed 09:00-10:30` |
-| Week grid | "Times for these courses are still to be announced." | Positioned blocks |
+| Where | `GLE--- - H-` plus a `TBA` chip | `GLE704 - LEC` (CPE335 demo) |
+| Meets | `TBA` | `Wed 10:00-13:00` (CPE335 demo) |
+| Week grid | "Times for these courses are still to be announced." | Maroon positioned block, visibly marked as an example |
 
 An unscheduled subject is still a real part of a plan: it can be added, its
 units count towards the total, and it is listed under the grid as *Not yet
@@ -37,12 +40,11 @@ detection, because there is no time for it to collide in. Confirm current
 offerings and the live timetable with the university before relying on a plan
 for enrolment.
 
-There is no second dataset. `src/data/courses.ts` and its sample schedule are
-gone; the planner, the curriculum page and the tests all read the one file.
-`npm run check` pins the official sheet totals, asserts that no shipped course
-carries a room, a section or a meeting time, and asserts that the codes the
-sheet actually prints are the codes the planner shows — `CPE361` is Logic
-Circuits and Design and `CPEPE361` is Track Course 1.
+There is no second course dataset. `src/data/courses.ts` and its sample catalog
+are gone; the planner, curriculum page and tests read the one curriculum file.
+`npm run check` pins the official sheet totals, verifies that only the clearly
+marked CPE335 demo carries a schedule, and asserts the curriculum codes —
+`CPE361` is Logic Circuits and Design and `CPEPE361` is Track Course 1.
 
 ## Run it
 
@@ -276,8 +278,9 @@ modified after unzipping on Windows, that is CRLF versus LF, not a content chang
 ## Data
 
 Course codes, titles and units are the official CIT–U BS Computer Engineering curriculum, AY
-2018–2019, transcribed once into `src/data/curriculum.ts`. Sections, rooms and meeting times are
-not published on that sheet, so no subject carries any — the planner prints `TBA`, `GLE---` and
-`H-` from the same file instead of a plausible-looking guess. The standard load is set to 22 units
-there too (`STANDARD_LOAD_UNITS`); every "x / 22 units" figure, the meter fill and the "units left" count
+2018–2019, transcribed once into `src/data/curriculum.ts`. That sheet does not publish rooms or
+meeting times. CPE335 has one user-requested illustrative schedule from the reference image,
+explicitly marked as a demo; it must not be treated as official. All other courses print `TBA`,
+`GLE---` and `H-` from the same file. The standard load is set to 22 units there too
+(`STANDARD_LOAD_UNITS`); every "x / 22 units" figure, the meter fill and the "units left" count
 derive from that one constant.

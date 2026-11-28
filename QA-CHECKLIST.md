@@ -40,7 +40,7 @@ Use this checklist before presenting or releasing the Course Load Planner. Autom
 - [ ] Contrast-check any newly changed color or component.
 
 ## Data / expectations
-- [ ] Confirm no invented room, section or meeting time appears anywhere: cards print `TBA` / `GLE--- - H-`, and the disclaimer names the curriculum source.
+- [ ] Confirm the single CPE335 Wednesday 10:00–13:00 block is visibly marked as an example only (not official); all other courses remain `TBA` / `GLE--- - H-` until schedules are published.
 - [ ] Confirm the standard unit-load setting matches the assignment requirements.
 
 ## Performance review

@@ -240,12 +240,13 @@ export const allCurriculumCodes: string[] = curriculum.flatMap((term) =>
    Planner model
    --------------------------------------------------------------------------
    Everything below is derived from `curriculum` above. The curriculum sheet is
-   the ONLY source of subjects: codes, titles and units are never edited here,
-   and nothing in this file invents a room, a section or a meeting time.
+   the ONLY source of subjects: codes, titles and units are never edited here.
+   One explicitly marked CPE335 demo schedule comes from the user's reference
+   image; it is not official schedule data.
 
-   No official schedule has been published for these terms, so every course
-   carries `meetings: null`, `room: null` and `section: null`. The planner
-   renders the placeholders below rather than a plausible-looking guess.
+   No official schedule has been published for these terms. Courses carry the
+   placeholders below unless explicitly marked as an illustrative demo record.
+   The one demo record is a user-requested visual example, not an official time.
    ========================================================================== */
 
 /**
@@ -290,6 +291,8 @@ export interface Course {
   section: string | null;
   /** null when the course has no published meeting yet. */
   meetings: Meeting[] | null;
+  /** True only for the clearly labelled illustrative meeting used in the demo. */
+  isExampleSchedule?: boolean;
   /**
    * Display labels, derived here from the placeholders so the card, the search
    * index and the week tooltip can never disagree about what "unscheduled"
@@ -382,7 +385,21 @@ export function meetsLabel(meetings: Meeting[] | null): string {
     .join(', ');
 }
 
+/* Visual-only example transcribed from the user's reference screenshot.
+   This is deliberately marked as a demo in the UI; it is not official data. */
+const EXAMPLE_SCHEDULES: Partial<Record<string, { room: string; section: string; meetings: Meeting[] }>> = {
+  CPE335: {
+    room: 'GLE704',
+    section: 'LEC',
+    meetings: [{ days: ['Wed'], start: 10 * 60, end: 13 * 60, room: 'GLE704' }],
+  },
+};
+
 function toCourse(termId: TermId, course: CurriculumCourse): Course {
+  const example = EXAMPLE_SCHEDULES[course.code];
+  const room = example?.room ?? null;
+  const section = example?.section ?? null;
+  const meetings = example?.meetings ?? null;
   return {
     id: course.code,
     termId,
@@ -391,11 +408,12 @@ function toCourse(termId: TermId, course: CurriculumCourse): Course {
     lecUnits: course.lec,
     labUnits: course.lab,
     units: course.lec + course.lab,
-    room: null,
-    section: null,
-    meetings: null,
-    where: whereLabel(null, null),
-    meets: meetsLabel(null),
+    room,
+    section,
+    meetings,
+    isExampleSchedule: Boolean(example),
+    where: whereLabel(room, section),
+    meets: meetsLabel(meetings),
     electiveOptions: optionsFor(course),
     prereq: course.prereq,
     coreq: course.coreq,

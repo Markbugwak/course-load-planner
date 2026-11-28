@@ -26,6 +26,8 @@ export interface CourseCardProps {
   section: string | null;
   /** null until the university publishes meeting times. */
   meetings: Meeting[] | null;
+  /** True only for the clearly labelled illustrative schedule sample. */
+  isExampleSchedule?: boolean;
   /** For an elective slot, the subjects that may fill it. */
   electiveOptions: { code: string; title: string }[];
   /** Which term this course belongs to, so the card can see its peers. */
@@ -52,6 +54,7 @@ export default function CourseCard({
   room,
   section,
   meetings,
+  isExampleSchedule = false,
   electiveOptions,
   termId,
 }: CourseCardProps) {
@@ -73,6 +76,7 @@ export default function CourseCard({
       room,
       section,
       meetings,
+      isExampleSchedule,
       where: whereLabel(room, section),
       meets: meetsLabel(meetings),
       electiveOptions,
@@ -90,6 +94,7 @@ export default function CourseCard({
       room,
       section,
       meetings,
+      isExampleSchedule,
       electiveOptions,
     ],
   );
@@ -184,6 +189,10 @@ export default function CourseCard({
           </dd>
         </div>
       </dl>
+
+      {isExampleSchedule && (
+        <p className="schedule-example-note">Example schedule only — not official.</p>
+      )}
 
       <p className="course-kind">
         {labUnits > 0 ? `${lecUnits} lec · ${labUnits} lab` : `${lecUnits} lecture`}

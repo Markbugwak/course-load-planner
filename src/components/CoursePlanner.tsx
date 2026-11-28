@@ -129,7 +129,7 @@ export default function CoursePlanner({ children }: CoursePlannerProps) {
 
   const byId = useMemo(() => new Map(courses.map((course) => [course.id, course])), [courses]);
 
-  /** No course in this term has a published meeting, so Day cannot filter. */
+  /** Enables day filtering when this term has official or illustrative meeting data. */
   const hasAnySchedule = useMemo(() => courses.some(isScheduled), [courses]);
   const offeredDays = useMemo(
     () =>
