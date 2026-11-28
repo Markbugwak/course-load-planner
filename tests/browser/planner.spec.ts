@@ -50,15 +50,39 @@ test('clear load can be undone', async ({ page }) => {
   await expect(page.getByText('3 / 18 units')).toBeVisible();
 });
 
-test('keyboard shortcuts focus and clear search', async ({ page }) => {
+test('keyboard shortcuts focus search and Escape clears it', async ({ page }) => {
+  const search = page.getByRole('searchbox', { name: 'Search courses' });
   await page.locator('main').click({ position: { x: 10, y: 10 } });
   await page.keyboard.press('/');
-  const search = page.getByRole('searchbox', { name: 'Search courses' });
   await expect(search).toBeFocused();
+
   await search.fill('ES085');
   await page.keyboard.press('Escape');
   await expect(search).toHaveValue('');
   await expect(page.locator('.course-card')).toHaveCount(4);
+
+  await page.locator('main').click({ position: { x: 10, y: 10 } });
+  await page.keyboard.press('Control+k');
+  await expect(search).toBeFocused();
+});
+
+test('search shortcuts do not steal focus from interactive controls', async ({ page }) => {
+  const day = page.getByRole('combobox', { name: 'Filter courses by day' });
+  await day.focus();
+  await page.keyboard.press('/');
+  await expect(day).toBeFocused();
+  await page.keyboard.press('Control+k');
+  await expect(day).toBeFocused();
+
+  const sort = page.getByRole('combobox', { name: 'Sort courses' });
+  await sort.focus();
+  await page.keyboard.press('/');
+  await expect(sort).toBeFocused();
+
+  const enroll = page.getByRole('button', { name: /Enroll in course CPEPE361/ });
+  await enroll.focus();
+  await page.keyboard.press('/');
+  await expect(enroll).toBeFocused();
 });
 
 test('day filter and sort controls are accessible and functional', async ({ page }) => {

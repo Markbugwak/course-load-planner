@@ -11,19 +11,46 @@ export interface SearchFieldProps {
 export default function SearchField({ value, onChange }: SearchFieldProps) {
   const input = useRef<HTMLInputElement>(null);
 
-  // "/" and Ctrl/Cmd+K focus search from anywhere outside a text-editing control.
+  // "/" and Ctrl/Cmd+K focus search without interrupting another control.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      const target = event.target as HTMLElement | null;
-      const isTyping =
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target?.isContentEditable;
+      const target = event.target;
+      const isInteractive =
+        target instanceof HTMLElement &&
+        target.closest(
+          [
+            'input',
+            'textarea',
+            'select',
+            'button',
+            'a[href]',
+            'summary',
+            '[contenteditable]:not([contenteditable="false"])',
+            '[role="textbox"]',
+            '[role="combobox"]',
+            '[role="listbox"]',
+            '[role="menu"]',
+            '[role="menuitem"]',
+            '[role="option"]',
+            '[role="button"]',
+            '[role="switch"]',
+            '[role="tab"]',
+            '[tabindex]:not([tabindex="-1"])',
+          ].join(', '),
+        ) !== null;
 
       const slashShortcut = event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey;
       const searchShortcut = event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey) && !event.altKey;
 
-      if ((!slashShortcut && !searchShortcut) || isTyping) return;
+      if (
+        event.defaultPrevented ||
+        event.repeat ||
+        event.isComposing ||
+        (!slashShortcut && !searchShortcut) ||
+        isInteractive
+      ) {
+        return;
+      }
 
       event.preventDefault();
       input.current?.focus();
