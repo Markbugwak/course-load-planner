@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 /**
  * The study load lives outside React so that the load bar, the cards and the
@@ -13,6 +13,8 @@ import { useEffect, useSyncExternalStore } from 'react';
  */
 
 const STORAGE_KEY = 'clp.study-load.v1';
+/** The chosen academic term is planner state too, so it persists beside the load. */
+const TERM_KEY = 'clp.term.v1';
 
 type Listener = () => void;
 
@@ -89,6 +91,15 @@ export function hydrate(): void {
   emit();
 }
 
+/**
+ * Whether the saved load has been read yet. False on the server and on the very
+ * first client render, so components can hold back their empty-state copy
+ * ("No courses yet") instead of flashing it before the stored load arrives.
+ */
+export function isHydrated(): boolean {
+  return hydrated;
+}
+
 export function getSelected(): ReadonlySet<string> {
   return selected;
 }
@@ -137,17 +148,47 @@ export function restoreLoad(ids: ReadonlySet<string>): void {
   emit();
 }
 
+/**
+ * Read the saved term. Returns `null` on the server, in private mode, or when
+ * nothing was stored, so the caller falls back to the first term with data.
+ */
+export function getSavedTerm(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const saved = window.localStorage.getItem(TERM_KEY);
+    return saved && saved.trim() ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Remember the term the planner is showing. A failed write is not an error. */
+export function saveTerm(id: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(TERM_KEY, id);
+  } catch {
+    // Blocked storage: the session still works, the choice just is not kept.
+  }
+}
+
 export interface StudyLoad {
   ids: ReadonlySet<string>;
   revision: number;
+  /** False until the stored load has been read on the client. */
+  hydrated: boolean;
 }
 
 export function useStudyLoad(): StudyLoad {
   const currentRevision = useSyncExternalStore(subscribe, getRevision, getServerRevision);
+  /* Seeded from the module flag so a component mounting late (after another one
+   * already hydrated the store) starts true instead of flashing its skeleton. */
+  const [ready, setReady] = useState(isHydrated);
 
   useEffect(() => {
     hydrate();
+    setReady(true);
   }, []);
 
-  return { ids: selected, revision: currentRevision };
+  return { ids: selected, revision: currentRevision, hydrated: ready };
 }

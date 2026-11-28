@@ -79,7 +79,7 @@ check(
   schedule.summarize(courses, new Set(courses.map((course) => course.id))),
   { count: 7, units: 22 },
 );
-check('standard load is 18 units', STANDARD_LOAD_UNITS, 18);
+check('standard load is 22 units', STANDARD_LOAD_UNITS, 22);
 
 // --- overlap detail --------------------------------------------------------
 check('overlapOf reports the shared days and window', schedule.overlapOf(c1.meeting, c2.meeting), {
@@ -112,10 +112,41 @@ check('listClashes names both courses', [clashList[0].a.code, clashList[0].b.cod
 check('listClashes ignores courses that are not selected', schedule.listClashes(courses, new Set(['c1'])).length, 0);
 
 // --- load status -----------------------------------------------------------
-check('no units is empty', schedule.loadStatus(0, 18), { level: 'empty', remaining: 18 });
-check('below the standard is under', schedule.loadStatus(10, 18), { level: 'under', remaining: 8 });
-check('exactly the standard is full', schedule.loadStatus(18, 18), { level: 'full', remaining: 0 });
-check('above the standard is over', schedule.loadStatus(21, 18), { level: 'over', remaining: -3 });
+check('no units is empty', schedule.loadStatus(0, STANDARD_LOAD_UNITS),
+  { level: 'empty', remaining: STANDARD_LOAD_UNITS });
+check('below the standard is under', schedule.loadStatus(10, STANDARD_LOAD_UNITS),
+  { level: 'under', remaining: STANDARD_LOAD_UNITS - 10 });
+check('exactly the standard is full', schedule.loadStatus(STANDARD_LOAD_UNITS, STANDARD_LOAD_UNITS),
+  { level: 'full', remaining: 0 });
+check('one unit above the standard is over', schedule.loadStatus(STANDARD_LOAD_UNITS + 1, STANDARD_LOAD_UNITS),
+  { level: 'over', remaining: -1 });
+check('19 of 22 leaves 3 units left', schedule.loadStatus(19, STANDARD_LOAD_UNITS),
+  { level: 'under', remaining: 3 });
+
+/* --- shared block positions ------------------------------------------------ *
+ * The splash, the hero preview and the week grid all place class blocks from
+ * meeting minutes. They used to each inline the same division; these pin the
+ * single helper they now share.
+ * ------------------------------------------------------------------------ */
+const blocks = await import('../src/lib/weekblocks.ts');
+
+check('trackPercent puts the range start at 0', blocks.trackPercent(480, 480, 1020), 0);
+check('trackPercent puts the range end at 100', blocks.trackPercent(1020, 480, 1020), 100);
+check('trackPercent puts 09:00 a sixth into 08:00-17:00',
+  Math.round(blocks.trackPercent(540, 480, 1020) * 100) / 100, 11.11);
+check('trackPercent survives a zero-width range instead of returning Infinity',
+  Number.isFinite(blocks.trackPercent(600, 600, 600)), true);
+check('blockBox derives height from the meeting, not the range',
+  blocks.blockBox({ days: ['Mon'], start: 540, end: 630, room: 'TL-405' }, 480, 1020),
+  { top: blocks.trackPercent(540, 480, 1020), height: (90 / 540) * 100 });
+check('a 90-minute class is 1.5x a 60-minute one at any track height',
+  (() => {
+    const long = blocks.blockBox({ days: ['Mon'], start: 480, end: 570, room: 'A' }, 480, 1020).height;
+    const short = blocks.blockBox({ days: ['Mon'], start: 480, end: 540, room: 'A' }, 480, 1020).height;
+    return Math.round((long / short) * 100) / 100;
+  })(), 1.5);
+check('minHeight raises a sliver to the floor and leaves a tall block alone',
+  [blocks.minHeight(3, 8), blocks.minHeight(40, 8)], [8, 40]);
 
 // --- week layout -----------------------------------------------------------
 const emptyWeek = schedule.buildWeek(courses, new Set(), new Map());
@@ -342,23 +373,31 @@ check('getConflicts aliases findConflicts', schedule.getConflicts(courses, new S
 check('getGridRange empty load uses the 08:00–17:00 floor', schedule.getGridRange(courses, new Set()), { start: 480, end: 1020 });
 check('courseSwatch is stable for a code', schedule.courseSwatch('CPE361'), schedule.courseSwatch('CPE361'));
 check('courseSwatch differs across codes', schedule.courseSwatch('CPE361').bar !== schedule.courseSwatch('ES085').bar || schedule.courseSwatch('CPE361').fill !== schedule.courseSwatch('ES085').fill, true);
-/* --- planner catalogs ---------------------------------------------------- *
- * The planner can switch between the lecture-deck lab set and a real curriculum
- * term. The lab set has grown to seven subjects and now totals 22 units, so it
- * crosses the 18-unit standard on its own; the term is still worth having
- * because its codes, titles and units all come from the official sheet rather
- * than the lecture deck.
+/* --- planner terms ------------------------------------------------------- *
+ * The Term control lists real academic terms from one constant list. Two carry
+ * a schedule; the rest stay visible but disabled. The 1st Semester set totals
+ * 22 units, exactly the standard load, and the 3rd Year term totals 24, which
+ * is what makes the overload state reachable.
  * ------------------------------------------------------------------------ */
-const { thirdYearFirstSem, catalogs, allCatalogCourses } = await import('../src/data/courses.ts');
+const { thirdYearFirstSem, catalogs, allCatalogCourses, ACADEMIC_TERMS, NO_SCHEDULE_HINT } =
+  await import('../src/data/courses.ts');
 
-check('the default catalog is the lab set', catalogs[0].id, 'lab');
-check('the default catalog is the whole lab set', catalogs[0].courses.length, courses.length);
+check('the term list is one constant source of labels',
+  catalogs.map((c) => c.label), ACADEMIC_TERMS.map((t) => t.label));
+check('every catalog id matches a term in the constant list',
+  catalogs.every((c) => ACADEMIC_TERMS.some((t) => t.id === c.id)), true);
+check('the default term is 1st Semester AY 2026-2027', catalogs[0].id, 'ay2026-1s');
+check('the default term carries the whole sample schedule', catalogs[0].courses.length, courses.length);
+check('two terms have a schedule', catalogs.filter((c) => c.courses.length > 0).length, 2);
+check('terms without a schedule say so and stay empty',
+  catalogs.filter((c) => c.courses.length === 0).map((c) => c.note),
+  [NO_SCHEDULE_HINT, NO_SCHEDULE_HINT]);
 check('third year first semester has the eight subjects on the sheet', thirdYearFirstSem.length, 8);
 check('third year first semester totals 24 units', thirdYearFirstSem.reduce((n, c) => n + c.units, 0), 24);
-check('that term crosses the 18-unit standard, so overload is reachable',
+check('that term crosses the 22-unit standard, so overload is reachable',
   schedule.loadStatus(thirdYearFirstSem.reduce((n, c) => n + c.units, 0), STANDARD_LOAD_UNITS).level, 'over');
-check('the lab set now crosses the standard load on its own too',
-  schedule.loadStatus(courses.reduce((n, c) => n + c.units, 0), STANDARD_LOAD_UNITS).level, 'over');
+check('the sample schedule sits exactly at the standard load',
+  schedule.loadStatus(courses.reduce((n, c) => n + c.units, 0), STANDARD_LOAD_UNITS).level, 'full');
 
 const termIds = new Set(thirdYearFirstSem.map((c) => c.id));
 check('every term subject has a unique id', termIds.size, thirdYearFirstSem.length);

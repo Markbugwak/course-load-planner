@@ -58,7 +58,7 @@
   /* Type */
   --font-sans: 'DM Sans Variable', 'DM Sans', Arial, sans-serif;
   --font-mono: 'DM Mono', ui-monospace, 'SF Mono', Menlo, monospace;
-  /* Lining tabular figures, never a slashed or dotted zero (ES085, 0 / 18). */
+  /* Lining tabular figures, never a slashed or dotted zero (ES085, 0 / 22). */
   --mono-features: 'tnum' 1, 'lnum' 1, 'zero' 0;
   --font-serif: 'Playfair Display Variable', Georgia, serif;
 
@@ -174,8 +174,8 @@ ol {
   .course-meta dd,
   .plan-units,
   .week-code,
-  .week-time,
   .week-room,
+  .week-section,
   .week-axis span,
   .load-total,
   .load-of,
@@ -931,7 +931,10 @@ ol {
   height: 100%;
   min-height: 0;
   min-width: 148px;
-  max-width: 170px;
+  /* Wide enough for the longest academic term name, but never wide enough to
+     push the controls row off the page. The narrow-screen block below still
+     lets it shrink to its column. */
+  max-width: min(280px, 100%);
   padding: 0 22px 0 0;
   border: 0;
   border-radius: 0;
@@ -1440,8 +1443,8 @@ ol {
   --hour: 56px;
   --head: 38px;
   display: grid;
-  grid-template-columns: 52px repeat(5, minmax(88px, 1fr));
-  grid-auto-columns: minmax(88px, 1fr);
+  grid-template-columns: 56px repeat(5, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
   min-width: 520px;
   padding: 0 var(--space-4) var(--space-4) 0;
@@ -1456,13 +1459,19 @@ ol {
   background: var(--surface);
 }
 
+/* The gutter is 56px and the labels are right-aligned inside it with no
+   overflow clipping, so "08:00" and "10:00" keep both leading digits. */
 .week-axis span {
   position: absolute;
   top: calc(var(--at) * 1%);
   right: 8px;
+  width: 44px;
   transform: translateY(-50%);
+  overflow: visible;
   font-family: var(--font-mono);
   font-size: 11.5px;
+  text-align: right;
+  white-space: nowrap;
   color: var(--muted);
 }
 
@@ -1501,16 +1510,21 @@ ol {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 6px 8px;
-  overflow: hidden;
+  padding: 4px 6px;
   border-left: 3px solid var(--course-bar, var(--brand));
   border-radius: var(--radius-sm);
   background: var(--course-fill, var(--brand-tint));
   color: var(--course-ink, var(--ink));
-  font-size: 12px;
-  line-height: 1.3;
+  font-size: 0.8rem;
+  line-height: 1.25;
   container-type: size;
   animation: rise 0.25s var(--ease);
+}
+
+.week-block:focus-visible {
+  outline: 2px solid var(--gold-deep);
+  outline-offset: 1px;
+  z-index: 4;
 }
 
 /* Overlapping classes get a hatch as well as a colour, so the clash survives
@@ -1539,8 +1553,10 @@ ol {
 
 .week-code {
   font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
   color: var(--course-bar, var(--brand));
   font-variant-numeric: lining-nums tabular-nums;
   font-feature-settings: 'tnum' 1, 'zero' 0;
@@ -1550,20 +1566,25 @@ ol {
   color: var(--alert);
 }
 
-.week-head,
-.week-time,
-.week-room {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.week-time,
-.week-room {
+/* Nothing inside a block is ever cut with an ellipsis. Line 2 is a flex row,
+   so when the lane is too narrow for "TL-405 - CPE 3A" the section simply
+   wraps to a third line instead of being truncated. */
+.week-where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 0.72rem;
+  line-height: 1.25;
   font-variant-numeric: lining-nums tabular-nums;
   font-feature-settings: 'tnum' 1, 'zero' 0;
+}
+
+.week-room,
+.week-section {
+  overflow-wrap: anywhere;
 }
 
 /* In very narrow lanes the code matters more than the icon; the hatch and
@@ -1574,30 +1595,32 @@ ol {
   }
 }
 
-/* Detail appears only when the block is tall enough to hold it. */
-.week-title,
-.week-room,
+/* The clash label is the only extra line, and only when there is room for it. */
 .week-clash-label {
   display: none;
 }
 
-@container (min-height: 56px) {
-  .week-block[data-lanes='1'] .week-title {
-    display: block;
-  }
-}
-
-@container (min-height: 78px) {
-  .week-room {
-    display: block;
-  }
-}
-
-@container (min-height: 96px) {
+@container (min-height: 76px) {
   .week-clash-label {
     display: block;
+    font-size: 0.72rem;
     font-weight: 600;
   }
+}
+
+/* The accessible popover: same detail as the hover `title`, reached by
+   `aria-describedby` so a keyboard or screen reader user gets it on focus. */
+.week-detail {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* ==========================================================================
@@ -2116,10 +2139,14 @@ ol {
 }
 
 @media (min-width: 1100px) {
+  /* The week panel runs full width below the course list. As a side column it
+     topped out around 340px, which left day columns too narrow to hold
+     "TL-405 - CPE 3A" on one line and squeezed the hour gutter to 36px, where
+     "08:00" lost its leading zero. Full width gives each day ~200px. */
   .planner-body {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
-    gap: var(--space-6);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
     align-items: start;
   }
 
@@ -2128,24 +2155,14 @@ ol {
   }
 
   .week {
-    position: sticky;
-    top: 68px;
-    max-height: calc(100vh - 76px);
-    overflow: auto;
-  }
-
-  .week .section-head {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    background: var(--paper);
-    padding-bottom: 8px;
+    position: static;
+    max-height: none;
+    overflow: visible;
   }
 
   .week-grid {
-    --hour: 44px;
-    min-width: 0;
-    grid-template-columns: 36px repeat(5, minmax(48px, 1fr));
+    --hour: 52px;
+    grid-template-columns: 56px repeat(5, minmax(0, 1fr));
   }
 }
 
@@ -2357,13 +2374,14 @@ ol {
 
   .course-title,
   .course-meta dd,
-  .week-title,
-  .week-room {
+  .week-room,
+  .week-section {
     min-width: 0;
     overflow-wrap: anywhere;
   }
 
-  .week-time {
+  /* The code never wraps or truncates, whatever the viewport. */
+  .week-code {
     white-space: nowrap;
   }
 
@@ -2495,6 +2513,413 @@ ol {
   .primary-link-meta {
     padding-left: 12px;
   }
+}
+
+/* ==========================================================================
+   Session splash
+   A branded intro on the first view of a browser session. The week builds
+   itself from the real saved meeting minutes, then hands off to the hero's
+   "Saved load" card. Everything decorative is aria-hidden; the live region
+   announces one line instead of every counter step.
+   ========================================================================== */
+
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: var(--pad-shell);
+}
+
+.splash-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  transition: opacity 300ms var(--ease);
+}
+
+.splash[data-leaving] .splash-backdrop {
+  opacity: 0;
+}
+
+.splash-stack {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 360px;
+  text-align: center;
+}
+
+/* Everything except the card fades as the card flies to the hero. */
+.splash-mark,
+.splash-title,
+.splash-tagline,
+.splash-readout,
+.splash-meter {
+  transition: opacity 300ms var(--ease);
+}
+
+.splash[data-leaving] .splash-mark,
+.splash[data-leaving] .splash-title,
+.splash[data-leaving] .splash-tagline,
+.splash[data-leaving] .splash-readout,
+.splash[data-leaving] .splash-meter {
+  opacity: 0;
+}
+
+.splash-mark {
+  margin: 0;
+  animation: splash-rise 420ms var(--ease) both;
+}
+
+.splash-logo {
+  display: block;
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+  box-shadow: var(--shadow-md);
+}
+
+.splash-title {
+  margin: 6px 0 0;
+  font-family: var(--font-sans);
+  font-size: clamp(22px, 5.4vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  color: var(--ink);
+  animation: splash-rise 420ms var(--ease) 60ms both;
+}
+
+/* Gold as text on cream is 1.76:1 and fails AA, so the tagline uses
+   --gold-deep #8a5b00, which is 5.63:1 on --paper. */
+.splash-tagline {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: clamp(15px, 3.8vw, 18px);
+  color: var(--gold-deep);
+  animation: splash-rise 420ms var(--ease) 120ms both;
+}
+
+@keyframes splash-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.splash-card {
+  width: 320px;
+  max-width: 100%;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  /* The FLIP handoff animates this; hint the compositor so it does not repaint
+     the card's contents on every frame of the scale. */
+  will-change: transform;
+  animation: splash-rise 420ms var(--ease) 180ms both;
+}
+
+.splash-week {
+  display: grid;
+  gap: 7px;
+}
+
+.splash-head {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.splash-head span {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  text-align: center;
+}
+
+.splash-track {
+  position: relative;
+  height: 148px;
+  border-radius: 6px;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.splash-rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  top: calc(10% + var(--i) * 20%);
+  background: var(--line);
+  animation: splash-fade 280ms var(--ease) both;
+  animation-delay: calc(var(--i) * var(--stagger) * 1ms);
+}
+
+.splash-col {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  left: calc(var(--column) * 20%);
+  background: var(--line);
+  animation: splash-fade 280ms var(--ease) both;
+  animation-delay: calc(var(--column) * 40ms);
+}
+
+@keyframes splash-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Drops in from the top edge, in real day-then-start-time order. */
+.splash-block {
+  position: absolute;
+  top: calc(var(--top) * 1%);
+  height: calc(var(--height) * 1%);
+  left: calc(var(--column) * 20% + var(--lane) * (20% / var(--lanes)) + 2px);
+  width: calc(20% / var(--lanes) - 4px);
+  border-radius: 3px;
+  background: var(--block-color, var(--brand));
+  transform-origin: top;
+  animation: splash-drop var(--dur, 280ms) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--offset, 0) * 1ms + var(--i) * var(--stagger, 140) * 1ms);
+}
+
+@keyframes splash-drop {
+  from {
+    opacity: 0;
+    transform: scaleY(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.splash-readout {
+  margin: 12px 0 0;
+}
+
+.splash-units {
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 500;
+  /* Lining tabular figures with a plain zero, so the count does not jitter as
+     it climbs. */
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: var(--mono-features);
+  color: var(--ink);
+}
+
+.splash-units span {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.splash-meter {
+  width: 200px;
+  max-width: 100%;
+  height: 3px;
+  margin-top: 10px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.splash-meter span {
+  display: block;
+  height: 100%;
+  width: var(--load, 0%);
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--maroon) 0%, var(--gold) 100%);
+  transition: width 180ms linear;
+}
+
+/* ==========================================================================
+   Route-level loading fallback (src/app/loading.tsx)
+   ========================================================================== */
+
+.route-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: var(--pad-shell);
+  background: var(--paper);
+}
+
+.route-loading-stack {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+
+.route-loading-mark {
+  margin: 0;
+}
+
+.route-loading-logo {
+  display: block;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+}
+
+.route-loading-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.route-loading-meter {
+  width: 180px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.route-loading-meter span {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--maroon) 0%, var(--gold) 100%);
+  animation: route-sweep 1.4s var(--ease) infinite;
+}
+
+@keyframes route-sweep {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+
+/* ==========================================================================
+   Skeletons
+   Placeholder layout while the saved load is read. Sized to the real card and
+   load bar so nothing shifts when content arrives.
+   ========================================================================== */
+
+.skeleton-line {
+  position: relative;
+  display: block;
+  border-radius: var(--radius-sm);
+  background: var(--line);
+  overflow: hidden;
+}
+
+.skeleton-line::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.8), transparent);
+  transform: translateX(-100%);
+  animation: skeleton-shimmer 1.4s var(--ease) infinite;
+}
+
+@keyframes skeleton-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.course-grid-skeleton {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Qualified past `.course-grid > li`, which would otherwise win on specificity
+   and leave these cards as flex rows. */
+.course-grid-skeleton > .skeleton-card {
+  display: grid;
+  gap: 10px;
+  padding: 18px 20px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.skeleton-code {
+  width: 76px;
+  height: 14px;
+}
+
+.skeleton-title {
+  width: 78%;
+  height: 17px;
+}
+
+.skeleton-meta {
+  width: 100%;
+  height: 11px;
+}
+
+.skeleton-short {
+  width: 56%;
+}
+
+.skeleton-button {
+  width: 138px;
+  height: 38px;
+  margin-top: 8px;
+  border-radius: var(--radius);
+}
+
+.load-bar-skeleton .load-figures {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.skeleton-figure {
+  width: 108px;
+  height: 22px;
+}
+
+.skeleton-count {
+  width: 72px;
+  height: 12px;
+}
+
+.skeleton-message {
+  width: 168px;
+  height: 12px;
+}
+
+.skeleton-action {
+  width: 104px;
+  height: 34px;
+  border-radius: var(--radius);
+}
+
+/* A focus target must not look focused: the splash moves focus to the page
+   heading for screen readers, not to show a ring. */
+.landing h1:focus,
+.intro h1:focus {
+  outline: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

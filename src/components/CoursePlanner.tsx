@@ -1,13 +1,14 @@
 'use client';
 
 import { Children, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Catalog, Course } from '@/data/courses';
-import { clearLoad, getLastAction, restoreLoad, useStudyLoad } from '@/lib/enrollment';
+import { NO_SCHEDULE_HINT, type Catalog, type Course, type TermId } from '@/data/courses';
+import { clearLoad, getLastAction, getSavedTerm, restoreLoad, saveTerm, useStudyLoad } from '@/lib/enrollment';
 import { WEEKDAYS, buildWeek, countClashes, findConflicts, listClashes, summarize } from '@/lib/schedule';
 import { matchesQuery } from '@/lib/search';
 import ConflictNotice from './ConflictNotice';
 import { CheckIcon } from './Icons';
 import SearchField from './SearchField';
+import { CourseGridSkeleton, LoadBarSkeleton, SkeletonStatus } from './Skeletons';
 import SiteFooter from './SiteFooter';
 import SiteHeader from './SiteHeader';
 import StudyLoadBar, { type PlannerPanel } from './StudyLoadBar';
@@ -28,10 +29,14 @@ type DayFilter = 'any' | 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat';
 type SortOrder = 'code' | 'title' | 'units' | 'time';
 
 export default function CoursePlanner({ catalogs, children }: CoursePlannerProps) {
-  /** Which catalog is on screen. The first is the lecture-deck lab set; the
-   *  rest are real curriculum terms for testing heavier loads. */
-  const [catalogId, setCatalogId] = useState(catalogs[0].id);
-  const catalog = catalogs.find((entry) => entry.id === catalogId) ?? catalogs[0];
+  /* Terms the selector can actually switch to. The others stay visible but
+   * disabled, so the calendar reads complete even when a term has no data. */
+  const withSchedule = catalogs.filter((entry) => entry.courses.length > 0);
+
+  /** Which academic term is on screen. Defaults to the first term that has a
+   *  schedule, since the empty ones are shown but disabled. */
+  const [catalogId, setCatalogId] = useState(() => withSchedule[0]?.id ?? catalogs[0].id);
+  const catalog = catalogs.find((entry) => entry.id === catalogId) ?? withSchedule[0] ?? catalogs[0];
   const courses = catalog.courses;
   const [query, setQuery] = useState('');
   const [view, setView] = useState<View>('all');
@@ -41,11 +46,28 @@ export default function CoursePlanner({ catalogs, children }: CoursePlannerProps
   /** The load as it was before "Clear load", kept so the action can be undone. */
   const [cleared, setCleared] = useState<ReadonlySet<string> | null>(null);
   const [removed, setRemoved] = useState<string | null>(null);
-  const { ids, revision } = useStudyLoad();
+  const { ids, revision, hydrated } = useStudyLoad();
+  /* True only after the first client commit. The course grid must stay in the
+   * server HTML — the page renders its cards with `.map()` on the server — so
+   * the grid's skeleton is client-only, while the load bar's is not. */
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (cleared && ids.size > 0) setCleared(null);
   }, [ids, cleared]);
+
+  /* The saved term is read after mount rather than in the initial state: the
+   * server has no storage, so reading it during render would desync hydration. */
+  useEffect(() => {
+    const saved = getSavedTerm();
+    if (saved && withSchedule.some((entry) => entry.id === saved)) {
+      setCatalogId(saved as TermId);
+    }
+  }, []);
 
   useEffect(() => {
     const action = getLastAction();
@@ -94,8 +116,9 @@ export default function CoursePlanner({ catalogs, children }: CoursePlannerProps
     });
   }, [view, filtered, ids, sortOrder]);
 
-  const handleCatalog = (next: string) => {
+  const handleCatalog = (next: TermId) => {
     setCatalogId(next);
+    saveTerm(next);
     setQuery('');
     setDayFilter('any');
     setView('all');
@@ -118,8 +141,11 @@ export default function CoursePlanner({ catalogs, children }: CoursePlannerProps
   };
 
   const removedCourse = removed ? byId.get(removed) : undefined;
-  const emptyPlan = view === 'enrolled' && load.count === 0;
-  const noFilterMatches = visible.length === 0 && !emptyPlan;
+  /* Both empty states wait for hydration: before the stored load is read the
+   * count is always 0, so "Nothing in your plan yet" would flash over a plan
+   * that is in fact saved on the device. */
+  const emptyPlan = hydrated && view === 'enrolled' && load.count === 0;
+  const noFilterMatches = hydrated && visible.length === 0 && !emptyPlan;
   const filterSummary = [
     query.trim() ? `“${query.trim()}”` : null,
     dayFilter !== 'any' ? dayFilter : null,
@@ -135,14 +161,21 @@ export default function CoursePlanner({ catalogs, children }: CoursePlannerProps
 
       <SiteHeader active="planner" />
 
-      <StudyLoadBar
-        count={load.count}
-        units={load.units}
-        clashes={clashCount}
-        onClear={handleClear}
-        panel={panel}
-        onPanelChange={setPanel}
-      />
+      {/* The bar is a skeleton until the saved load is read, so the figures do
+          not jump from 0 to the real total. Same rows, same height, no shift. */}
+      {!hydrated ? (
+        <LoadBarSkeleton />
+      ) : (
+        <StudyLoadBar
+          count={load.count}
+          units={load.units}
+          clashes={clashCount}
+          onClear={handleClear}
+          panel={panel}
+          onPanelChange={setPanel}
+        />
+      )}
+      {!hydrated && <SkeletonStatus label="Loading your saved course load" />}
 
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         Study load updated: {load.count} {load.count === 1 ? 'course' : 'courses'}, {load.units}{' '}
@@ -189,14 +222,17 @@ export default function CoursePlanner({ catalogs, children }: CoursePlannerProps
                   <span>Term</span>
                   <select
                     value={catalogId}
-                    onChange={(event) => handleCatalog(event.target.value)}
-                    aria-label="Choose which course set to plan"
+                    onChange={(event) => handleCatalog(event.target.value as TermId)}
+                    aria-label="Choose which term to plan"
                   >
-                    {catalogs.map((entry) => (
-                      <option key={entry.id} value={entry.id}>
-                        {entry.label}
-                      </option>
-                    ))}
+                    {catalogs.map((entry) => {
+                      const hasSchedule = entry.courses.length > 0;
+                      return (
+                        <option key={entry.id} value={entry.id} disabled={!hasSchedule}>
+                          {hasSchedule ? entry.label : `${entry.label} — ${NO_SCHEDULE_HINT}`}
+                        </option>
+                      );
+                    })}
                   </select>
                 </label>
                 <label className="catalog-select">
@@ -249,6 +285,8 @@ export default function CoursePlanner({ catalogs, children }: CoursePlannerProps
               </ul>
             )}
 
+            {mounted && !hydrated && <CourseGridSkeleton />}
+
             {emptyPlan && (
               <div className="empty">
                 <p className="empty-title">Nothing in your plan yet.</p>
@@ -282,7 +320,7 @@ export default function CoursePlanner({ catalogs, children }: CoursePlannerProps
             )}
           </section>
 
-          <WeekSchedule week={week} count={load.count} />
+          <WeekSchedule week={week} count={load.count} ready={hydrated} />
         </div>
       </div>
 
