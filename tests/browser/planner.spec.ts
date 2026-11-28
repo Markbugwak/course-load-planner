@@ -179,3 +179,28 @@ test('responsive layouts stay usable without horizontal page overflow', async ({
     }
   }
 });
+
+test('switching to the third year term loads the real curriculum and reaches overload', async ({ page }) => {
+  // The page opens on the lab set, which is the four cards the exam asks for.
+  await expect(page.getByText('Showing 4 of 4')).toBeVisible();
+
+  await page.getByLabel('Choose which course set to plan').selectOption('3-1');
+
+  await expect(page.getByText('Showing 8 of 8')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Enroll Now CPE331/ })).toBeVisible();
+  // ES085 only exists in the lab set, so it must be gone.
+  await expect(page.getByRole('button', { name: /ES085/ })).toHaveCount(0);
+
+  // Enroll the whole term: 24 units against an 18-unit standard, which the lab
+  // set alone can never reach.
+  for (const code of ['CPE331', 'CPE333', 'CPE335', 'CPE361', 'CPE363', 'CPE381', 'CPEPE361', 'ES038']) {
+    await page.getByRole('button', { name: new RegExp(`Enroll Now ${code}`) }).click();
+  }
+
+  await expect(page.getByText('24 / 18 units')).toBeVisible();
+  await expect(page.getByText(/over the standard load/)).toBeVisible();
+
+  // The two overlaps built into the term: CPE381/CPEPE361 on Wednesday and
+  // ES038/CPE335 on Thursday.
+  await expect(page.getByText('2 pairs of classes overlap')).toBeVisible();
+});

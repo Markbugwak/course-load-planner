@@ -328,5 +328,56 @@ check('CPEPE361 is worth 3 units on the sheet, matching the lab deck',
   (() => { const c = curriculum.flatMap((t) => t.courses).find((x) => x.code === 'CPEPE361'); return c.lec + c.lab; })(), 3);
 check('ES085 is not part of the 2018-2019 curriculum', byCode.has('ES085'), false);
 
+/* --- planner catalogs ---------------------------------------------------- *
+ * The planner can switch between the four-course lab set and a real curriculum
+ * term. The term exists so the overload state is reachable at all: the lab set
+ * totals 12 units against an 18-unit standard, so 'full' and 'over' could never
+ * fire with it alone.
+ * ------------------------------------------------------------------------ */
+const { thirdYearFirstSem, catalogs, allCatalogCourses } = await import('../src/data/courses.ts');
+
+check('the lab set is the default catalog, so the page opens on four cards', catalogs[0].courses.length, 4);
+check('the default catalog is the lab set', catalogs[0].id, 'lab');
+check('third year first semester has the eight subjects on the sheet', thirdYearFirstSem.length, 8);
+check('third year first semester totals 24 units', thirdYearFirstSem.reduce((n, c) => n + c.units, 0), 24);
+check('that term crosses the 18-unit standard, so overload is reachable',
+  schedule.loadStatus(thirdYearFirstSem.reduce((n, c) => n + c.units, 0), STANDARD_LOAD_UNITS).level, 'over');
+check('the lab set alone cannot reach the standard load',
+  schedule.loadStatus(courses.reduce((n, c) => n + c.units, 0), STANDARD_LOAD_UNITS).level, 'under');
+
+const termIds = new Set(thirdYearFirstSem.map((c) => c.id));
+check('every term subject has a unique id', termIds.size, thirdYearFirstSem.length);
+check('catalog ids never collide', new Set(allCatalogCourses.map((c) => c.id)).size, allCatalogCourses.length);
+check('the term contains CPE363 and CPEPE361 from the lab set',
+  ['CPE363', 'CPEPE361'].every((code) => thirdYearFirstSem.some((c) => c.code === code)), true);
+
+// Two deliberate overlaps: CPE381/CPEPE361 on Wednesday, ES038/CPE335 on Thursday.
+const allTerm = new Set(termIds);
+const termClashes = schedule.listClashes(thirdYearFirstSem, allTerm).map((c) => [c.a.code, c.b.code].sort().join('+')).sort();
+check('enrolling the whole term surfaces exactly the two intended clashes', termClashes,
+  ['CPE335+ES038', 'CPE381+CPEPE361']);
+check('back-to-back classes in the term are not flagged',
+  schedule.listClashes(thirdYearFirstSem, new Set(['cpe361', 'cpepe361'])).length, 0);
+/* Two modules carry third-year data, so they can disagree. They did: CPE381 was
+ * entered with its 3 lab hours instead of its 1 lab unit. Comparing them makes
+ * that a test failure rather than a wrong number on screen. */
+const officialTerm = curriculum.find((t) => t.year === 3 && t.term === 'First Semester');
+check('third year first semester agrees with the official sheet on every subject',
+  thirdYearFirstSem.map((c) => {
+    const official = officialTerm.courses.find((o) => o.code === c.code);
+    return official ? [c.code, c.units, official.lec + official.lab] : [c.code, c.units, null];
+  }),
+  thirdYearFirstSem.map((c) => [c.code, c.units, c.units]));
+check('every term subject exists on the official sheet',
+  thirdYearFirstSem.every((c) => officialTerm.courses.some((o) => o.code === c.code)), true);
+check('every term title matches the sheet verbatim',
+  thirdYearFirstSem.filter((c) => {
+    const o = officialTerm.courses.find((x) => x.code === c.code);
+    return o && o.title !== c.title;
+  }).map((c) => c.code), []);
+
+check('every course across every catalog is searchable',
+  allCatalogCourses.every((c) => matchesQuery(c, c.code.toLowerCase().slice(0, 4))), true);
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
