@@ -5,7 +5,7 @@ the unit total against the standard 18-unit load, and see schedule clashes, both
 in a weekly timetable, before they reach the enrolment form. The load is saved on the device, so a
 return visit resumes where you left off.
 
-Built with Next.js 15 (App Router) and React 19. No UI framework, no state library, no CSS
+Built with Next.js 16 (App Router) and React 19. No UI framework, no state library, no CSS
 framework: the design language is hand-written CSS and the only dependencies are Next, React and
 three self-hosted font packages.
 
@@ -24,10 +24,11 @@ npm run dev        # http://localhost:3000
 npm run build && npm start   # production build and server
 npm run check                # logic checks (schedule, search, persistence)
 npm run typecheck            # tsc --noEmit
+npm run test:e2e             # Playwright browser tests
 ```
 
 `npm run check` (also `npm test`) imports the TypeScript modules directly, which needs Node 22.6
-or newer. `package.json` declares this in `engines`.
+or newer. `package.json` declares this in `engines`. Browser tests require Playwright; in a fresh local checkout, install it with `npm install --no-save @playwright/test`, install Chromium with `npx playwright install chromium`, then run `npm run test:e2e`. The CI workflow installs the runner before executing browser tests.
 
 ## What it does
 
@@ -155,7 +156,7 @@ npm run smoke
 npm run test:e2e
 ```
 
-The GitHub Actions **Quality gate** also runs the production smoke and Playwright browser tests. `npm run check` runs 62 logic checks covering time formatting, overlap and back-to-back rules, clash listing, unit totals, load status (empty / under / full / over), week layout and lane assignment, search matching, and the persisted store (hydration, idempotence, persistence on every change, undo merging, corrupt storage).
+The GitHub Actions **Quality gate** also runs the production smoke and Playwright browser tests. `npm run check` runs 76 logic checks covering time formatting, overlap and back-to-back rules, clash listing, unit totals, load status (empty / under / full / over), week layout and lane assignment, search matching, and the persisted store (hydration, idempotence, persistence on every change, undo merging, corrupt storage).
 
 Browser tests cover enrollment and dropping, clash detection, search, reload persistence, and clear/undo flows. There is no component test runner in the project and no lint configuration; `npm run typecheck` covers types.
 
