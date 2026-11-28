@@ -3,7 +3,7 @@
 Use this checklist before merging or presenting the Course Load Planner. The automated workflow verifies the type system, existing logic checks, and production build; the items below require hands-on browser verification.
 
 ## Automated checks
-- [ ] GitHub Actions **Quality gate** passes (typecheck, logic tests, production build).
+- [ ] GitHub Actions **Quality gate** passes (typecheck, logic tests, production build, production HTTP smoke tests).
 
 ## Desktop (Chrome/Edge)
 - [ ] Landing page and course-planner route load without console errors.
