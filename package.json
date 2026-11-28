@@ -8,7 +8,8 @@
     "start": "next start",
     "check": "node --experimental-strip-types scripts/check.mjs",
     "test": "npm run check",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "smoke": "node scripts/smoke.mjs"
   },
   "engines": {
     "node": ">=22.6"
