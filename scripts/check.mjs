@@ -249,3 +249,16 @@ check('blocked localStorage write does not crash clearing', blocked.getSelected(
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
+
+
+/* --- larger-catalog search resilience ------------------------------------ */
+const syntheticCatalog = Array.from({ length: 1000 }, (_, index) => ({
+  ...c1,
+  id: `stress-${index}`,
+  code: `CPE${String(index).padStart(4, '0')}`,
+  title: index % 10 === 0 ? 'Digital Systems Laboratory' : `Synthetic Course ${index}`,
+  section: `S${index}`,
+  meeting: { ...c1.meeting, room: `ROOM-${index}` },
+}));
+check('search scans a 1,000-course synthetic catalog without losing matches', syntheticCatalog.filter((course) => matchesQuery(course, 'digital systems')).length, 100);
+check('large catalog search remains whitespace and case tolerant', syntheticCatalog.filter((course) => matchesQuery(course, ' DIGITAL   SYSTEMS ')).length, 100);
