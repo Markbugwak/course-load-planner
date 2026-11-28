@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { courses, type Course, type Meeting } from '@/data/courses';
 import { hydrate, isSelected, setCourse, useStudyLoad } from '@/lib/enrollment';
-import { formatDays, formatMeeting, formatRange, meetingsOverlap, overlapOf } from '@/lib/schedule';
+import { courseSwatch, formatDays, formatRange, meetingsOverlap, overlapOf } from '@/lib/schedule';
 import { AlertIcon, CheckIcon, MinusIcon, PlusIcon } from './Icons';
 
 export interface CourseCardProps {
@@ -20,15 +20,17 @@ export interface CourseCardProps {
  * A Client Component: it needs `useState` for its own Boolean and an `onClick`
  * handler, and Server Components can have neither.
  *
- * Each card owns an independent `useState(false)`, so enrolling in one never
- * touches another. That Boolean is mirrored into the shared store, which is
- * what the study-load bar, the week view and the clash list read. `revision`
- * keeps the two in step: it is how a card learns that "Clear load" or "Undo"
- * changed the whole selection behind its back.
+ * Each card owns an independent `useState(false)`, so adding one never touches
+ * another. That Boolean is mirrored into the shared store, which is what the
+ * study-load bar, the week view and the clash list read. `revision` keeps the
+ * two in step: it is how a card learns that "Clear load" or "Undo" changed the
+ * whole selection behind its back.
  */
 export default function CourseCard({ id, code, title, units, section, meeting }: CourseCardProps) {
   const { ids, revision } = useStudyLoad();
   const [enrolled, setEnrolled] = useState(false);
+  const [hint, setHint] = useState(false);
+  const swatch = courseSwatch(code);
 
   useEffect(() => {
     hydrate();
@@ -38,7 +40,7 @@ export default function CourseCard({ id, code, title, units, section, meeting }:
   /**
    * The server always renders "not enrolled" because it cannot see storage.
    * Transitions stay off until that first sync has painted, so a saved course
-   * appears enrolled at once instead of animating in from the wrong state.
+   * appears in the plan at once instead of animating in from the wrong state.
    */
   const [live, setLive] = useState(false);
 
@@ -61,12 +63,30 @@ export default function CourseCard({ id, code, title, units, section, meeting }:
   );
 
   const hasConflict = enrolled && conflicts.length > 0;
+  const wouldClash = !enrolled && conflicts.length > 0;
+  const showWouldClash = wouldClash && hint;
 
   return (
-    <article className="course-card" data-enrolled={enrolled} data-clash={hasConflict} data-live={live}>
+    <article
+      className="course-card"
+      data-enrolled={enrolled}
+      data-clash={hasConflict}
+      data-warn={wouldClash || undefined}
+      data-live={live}
+      style={
+        {
+          '--course-bar': swatch.bar,
+          '--course-fill': swatch.fill,
+          '--course-ink': swatch.ink,
+        } as CSSProperties
+      }
+    >
       <div className="course-top">
         <h3 className="course-name">
-          <span className="course-code">{code}</span>
+          <span className="course-code">
+            <span className="course-swatch" aria-hidden="true" />
+            {code}
+          </span>
           <span className="course-title">{title}</span>
         </h3>
         <p className="course-units">
@@ -89,15 +109,16 @@ export default function CourseCard({ id, code, title, units, section, meeting }:
         </div>
       </dl>
 
-      <p className="course-status" data-on={enrolled}>
-        {enrolled ? <CheckIcon /> : <span className="status-dot" aria-hidden="true" />}
-        {enrolled ? 'In your study load' : 'Available to enroll'}
-      </p>
+      {!enrolled && (
+        <p className="course-status">
+          <span className="status-dot" aria-hidden="true" />
+          Available
+        </p>
+      )}
 
       {enrolled && (
-        <p className="active-load">
-          <span className="active-load-badge">Active Load</span>
-          <span className="active-load-units">+{units} {units === 1 ? 'unit' : 'units'}</span>
+        <p className="plan-units">
+          +{units} {units === 1 ? 'unit' : 'units'}
         </p>
       )}
 
@@ -105,14 +126,36 @@ export default function CourseCard({ id, code, title, units, section, meeting }:
         <ul className="course-conflict" aria-label={`Schedule clashes for ${code}`}>
           {conflicts.map((other) => {
             const overlap = overlapOf(meeting, other.meeting);
+            const day = overlap?.days[0] ?? other.meeting.days[0];
+            const range = overlap
+              ? formatRange(other.meeting.start, other.meeting.end)
+              : formatRange(other.meeting.start, other.meeting.end);
             return (
               <li key={other.id}>
                 <AlertIcon />
                 <span>
-                  Overlaps <strong>{other.code}</strong>
-                  {overlap
-                    ? ` on ${formatDays(overlap.days)}, ${formatRange(overlap.start, overlap.end)}`
-                    : ` (${formatMeeting(other.meeting)})`}
+                  Clashes with <strong>{other.code}</strong>
+                  {` · ${day} ${range}`}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {showWouldClash && (
+        <ul className="course-conflict course-conflict-preview" aria-label={`Adding ${code} would clash`}>
+          {conflicts.map((other) => {
+            const overlap = overlapOf(meeting, other.meeting);
+            const day = overlap?.days[0] ?? other.meeting.days[0];
+            const range = overlap
+              ? formatRange(overlap.start, overlap.end)
+              : formatRange(other.meeting.start, other.meeting.end);
+            return (
+              <li key={other.id}>
+                <AlertIcon />
+                <span>
+                  Would clash with <strong>{other.code}</strong> on {day} {range}
                 </span>
               </li>
             );
@@ -121,23 +164,40 @@ export default function CourseCard({ id, code, title, units, section, meeting }:
       )}
 
       <div className="card-foot">
-        <button
-          type="button"
-          className="btn enroll"
-          aria-pressed={enrolled}
-          data-enrolled={enrolled}
-          onClick={() => setCourse(id, !isSelected(id))}
-        >
-          <span>
-            {/* Ternary switches the label between the two required states. The
-                trailing code is screen-reader only: it keeps four identical
-                visible labels tellable apart, and still contains the visible
-                text, so WCAG 2.5.3 Label in Name holds. */}
-            {enrolled ? 'Enrolled (Click to Drop)' : 'Enroll Now'}
-            <span className="sr-only"> {code}</span>
-          </span>
-          {enrolled ? <MinusIcon /> : <PlusIcon />}
-        </button>
+        {!enrolled ? (
+          <button
+            type="button"
+            className="btn enroll enroll-add"
+            aria-pressed={false}
+            data-warn={wouldClash || undefined}
+            onMouseEnter={() => setHint(true)}
+            onMouseLeave={() => setHint(false)}
+            onFocus={() => setHint(true)}
+            onBlur={() => setHint(false)}
+            onClick={() => setCourse(id, true)}
+          >
+            <span>
+              Add to plan
+              <span className="sr-only"> {code}</span>
+            </span>
+            {wouldClash ? <AlertIcon /> : <PlusIcon />}
+          </button>
+        ) : (
+          <div className="plan-actions">
+            <p className="plan-state">
+              <CheckIcon />
+              In your plan
+              <span className="sr-only"> {code}</span>
+            </p>
+            <button type="button" className="btn enroll-remove" onClick={() => setCourse(id, false)}>
+              <span>
+                Remove
+                <span className="sr-only"> {code}</span>
+              </span>
+              <MinusIcon />
+            </button>
+          </div>
+        )}
       </div>
     </article>
   );

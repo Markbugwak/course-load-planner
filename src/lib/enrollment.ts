@@ -21,6 +21,18 @@ let revision = 0;
 let hydrated = false;
 const listeners = new Set<Listener>();
 
+export type LoadAction =
+  | { type: 'add'; id: string }
+  | { type: 'remove'; id: string }
+  | { type: 'clear'; ids: string[] }
+  | { type: 'restore'; ids: string[] };
+
+let lastAction: LoadAction | null = null;
+
+export function getLastAction(): LoadAction | null {
+  return lastAction;
+}
+
 function emit(): void {
   revision += 1;
   for (const listener of listeners) listener();
@@ -93,6 +105,7 @@ export function setCourse(id: string, enrolled: boolean): void {
   if (enrolled) next.add(id);
   else next.delete(id);
 
+  lastAction = enrolled ? { type: 'add', id } : { type: 'remove', id };
   selected = next;
   writeStorage();
   emit();
@@ -102,6 +115,7 @@ export function clearLoad(): void {
   hydrate();
   if (selected.size === 0) return;
 
+  lastAction = { type: 'clear', ids: [...selected] };
   selected = new Set();
   writeStorage();
   emit();
@@ -117,6 +131,7 @@ export function restoreLoad(ids: ReadonlySet<string>): void {
   for (const id of ids) next.add(id);
   if (next.size === selected.size) return;
 
+  lastAction = { type: 'restore', ids: [...ids] };
   selected = next;
   writeStorage();
   emit();

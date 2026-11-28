@@ -3,12 +3,16 @@ import { STANDARD_LOAD_UNITS } from '@/data/courses';
 import { loadStatus, type LoadStatus } from '@/lib/schedule';
 import { AlertIcon } from './Icons';
 
+export type PlannerPanel = 'courses' | 'week';
+
 export interface StudyLoadBarProps {
   count: number;
   units: number;
   /** Number of colliding course pairs, not the number of courses involved. */
   clashes: number;
   onClear: () => void;
+  panel: PlannerPanel;
+  onPanelChange: (panel: PlannerPanel) => void;
 }
 
 function units(n: number): string {
@@ -19,17 +23,24 @@ function units(n: number): string {
 export function describeLoad({ level, remaining }: LoadStatus): string {
   switch (level) {
     case 'empty':
-      return 'Enroll in a course to start your load';
+      return 'Add a course to start your plan';
     case 'under':
       return `${units(remaining)} left before the standard load`;
     case 'full':
-      return 'Standard load reached';
+      return 'Full standard load';
     case 'over':
-      return `${units(-remaining)} over the standard load. An overload permit is needed`;
+      return `${units(-remaining)} over the standard load`;
   }
 }
 
-export default function StudyLoadBar({ count, units: total, clashes, onClear }: StudyLoadBarProps) {
+export default function StudyLoadBar({
+  count,
+  units: total,
+  clashes,
+  onClear,
+  panel,
+  onPanelChange,
+}: StudyLoadBarProps) {
   const status = loadStatus(total, STANDARD_LOAD_UNITS);
   const percent = Math.min(100, Math.round((total / STANDARD_LOAD_UNITS) * 100));
   const summary = describeLoad(status);
@@ -49,14 +60,28 @@ export default function StudyLoadBar({ count, units: total, clashes, onClear }: 
 
         <p className="load-message" data-level={status.level}>
           {status.level === 'over' && <AlertIcon />}
+          {status.level === 'full' && <span className="load-ok" aria-hidden="true" />}
           {summary}
         </p>
 
         <div className="load-actions">
+          <div className="segmented load-panel" role="group" aria-label="Planner view">
+            <button
+              type="button"
+              aria-pressed={panel === 'courses'}
+              onClick={() => onPanelChange('courses')}
+            >
+              Courses
+            </button>
+            <button type="button" aria-pressed={panel === 'week'} onClick={() => onPanelChange('week')}>
+              Week
+            </button>
+          </div>
+
           {clashes > 0 && (
             <a className="load-flag" href="#clashes">
               <AlertIcon />
-              {clashes} {clashes === 1 ? 'clash' : 'clashes'}
+              {clashes} {clashes === 1 ? 'conflict' : 'conflicts'}
             </a>
           )}
 
@@ -76,11 +101,6 @@ export default function StudyLoadBar({ count, units: total, clashes, onClear }: 
       >
         <span />
       </div>
-
-      <p className="sr-only" role="status">
-        {`${count} ${count === 1 ? 'course' : 'courses'} in your study load, ${total} of ${STANDARD_LOAD_UNITS} units. ${summary}.`}
-        {clashes > 0 ? ` ${clashes} schedule ${clashes === 1 ? 'clash' : 'clashes'}.` : ''}
-      </p>
     </div>
   );
 }

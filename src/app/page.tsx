@@ -1,30 +1,34 @@
+import LoadPreview from '@/components/LoadPreview';
+import LogoMark from '@/components/LogoMark';
 import PlannerLink from '@/components/PlannerLink';
 
 export default function Home() {
   return (
     <main className="landing">
-      <p className="landing-mark">
-        <span className="wordmark-mark" aria-hidden="true">
-          C/P
-        </span>
-        Course Load Planner
-      </p>
+      <div className="landing-main">
+        <p className="landing-mark">
+          <LogoMark className="logo-mark" />
+          Course Load Planner
+        </p>
 
-      <p className="eyebrow">CIT–U · Computer Engineering</p>
+        <p className="eyebrow">CIT–U · Computer Engineering</p>
 
-      <h1>
-        Plan your semester.
-        <br /> <em>One course at a time.</em>
-      </h1>
+        <h1>
+          Plan your semester.
+          <br /> <em>One course at a time.</em>
+        </h1>
 
-      <p className="landing-copy">
-        Pick your courses, watch your units against the standard 18-unit load, and see schedule
-        clashes in your week before they reach the enrolment form.
-      </p>
+        <p className="landing-copy">
+          Pick your courses, watch your units against the standard 18-unit load, and see schedule
+          clashes in your week before they reach the enrolment form.
+        </p>
 
-      <PlannerLink />
+        <PlannerLink />
 
-      <p className="landing-foot">Your load is saved on this device.</p>
+        <p className="landing-foot">Your load is saved on this device.</p>
+      </div>
+
+      <LoadPreview />
     </main>
   );
 }
