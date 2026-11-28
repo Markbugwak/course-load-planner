@@ -144,13 +144,20 @@ rather than throwing.
 
 ## Testing
 
-`npm run check` runs 62 logic checks covering time formatting, overlap and back-to-back rules,
-clash listing, unit totals, load status (empty / under / full / over), week layout and lane
-assignment, search matching, and the persisted store (hydration, idempotence, persistence on every
-change, undo merging, corrupt storage).
+Run the complete quality gate locally, using Node 22.6 or newer:
 
-There is no component test runner in the project and no lint configuration. `npm run typecheck`
-covers types.
+```bash
+npm install
+npm run typecheck
+npm run check
+npm run build
+npm run smoke
+npm run test:e2e
+```
+
+The GitHub Actions **Quality gate** also runs the production smoke and Playwright browser tests. `npm run check` runs 62 logic checks covering time formatting, overlap and back-to-back rules, clash listing, unit totals, load status (empty / under / full / over), week layout and lane assignment, search matching, and the persisted store (hydration, idempotence, persistence on every change, undo merging, corrupt storage).
+
+Browser tests cover enrollment and dropping, clash detection, search, reload persistence, and clear/undo flows. There is no component test runner in the project and no lint configuration; `npm run typecheck` covers types.
 
 ## Deployment
 
