@@ -41,12 +41,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          status=$(gh api "repos/${{ github.repository }}/pages" --jq .status 2>/dev/null || true)
-          if [ -z "$status" ]; then
+          # `--silent` is what makes this work: `gh api` prints an error body to
+          # stdout on a 404 and only applies --jq on success, so capturing the
+          # output tests nothing. The exit status is the signal.
+          if gh api "repos/${{ github.repository }}/pages" --silent 2>/dev/null; then
+            echo "Pages is enabled."
+          else
             echo "::error::GitHub Pages is not enabled. Open Settings -> Pages -> Build and deployment, set Source to 'GitHub Actions', save, then re-run this workflow."
             exit 1
           fi
-          echo "Pages is enabled (status: $status)."
 
       - name: Resolve Pages base path
         id: pages
