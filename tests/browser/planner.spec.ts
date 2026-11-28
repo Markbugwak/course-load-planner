@@ -63,8 +63,8 @@ test('day filter and sort controls are accessible and functional', async ({ page
   await day.selectOption('any');
   const sort = page.getByRole('combobox', { name: 'Sort courses' });
   await sort.selectOption('title');
-  const codes = await page.locator('.course-code').allTextContents();
-  expect(codes).toEqual([...codes].sort((a, b) => a.localeCompare(b)));
+  const titles = await page.locator('.course-title').allTextContents();
+  expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)));
 });
 
 test('empty enrolled view provides reset recovery', async ({ page }) => {
