@@ -186,12 +186,24 @@ test('the provided 3Y1 official schedule renders timed maroon blocks', async ({ 
   await expect(cpe335).toHaveCount(1);
   await expect(cpe335.locator('.week-time')).toHaveText('10:00–13:00');
   await expect(cpe335.locator('.week-where')).toHaveText('GLE704 LEC');
-  await expect(cpe335).toHaveCSS('background-color', 'rgb(122, 18, 37)');
+  await expect(cpe335).toHaveCSS('background-color', 'rgb(232, 185, 59)');
 
-  await expect(blocks.filter({ has: page.locator('.week-code', { hasText: 'CPEPE361/SD' }) }))
-    .toHaveCount(2);
-  await expect(blocks.filter({ has: page.locator('.week-code', { hasText: 'ES032' }) }))
-    .toHaveCount(2);
+  const cpe361 = blocks.filter({ has: page.locator('.week-code', { hasText: 'CPE361' }) });
+  await expect(cpe361).toHaveCount(2);
+  await expect(cpe361.first()).toHaveCSS('background-color', 'rgb(232, 185, 59)');
+  const cpe331 = blocks.filter({ has: page.locator('.week-code', { hasText: 'CPE331' }) });
+  await expect(cpe331).toHaveCSS('background-color', 'rgb(122, 18, 37)');
+  const cpe381 = blocks.filter({ has: page.locator('.week-code', { hasText: 'CPE381' }) });
+  await expect(cpe381).toHaveCSS('background-color', 'rgb(122, 18, 37)');
+
+  const track = blocks.filter({ has: page.locator('.week-code', { hasText: 'CPEPE361/SD' }) });
+  await expect(track).toHaveCount(2);
+  await expect(track.first()).toHaveCSS('background-color', 'rgb(232, 185, 59)');
+  await expect(track.nth(1)).toHaveCSS('background-color', 'rgb(122, 18, 37)');
+  const es = blocks.filter({ has: page.locator('.week-code', { hasText: 'ES032' }) });
+  await expect(es).toHaveCount(2);
+  await expect(es.first()).toHaveCSS('background-color', 'rgb(122, 18, 37)');
+  await expect(es.nth(1)).toHaveCSS('background-color', 'rgb(232, 185, 59)');
   await expect(page.getByText('ES032 is placed in this term as requested.')).toBeVisible();
 });
 

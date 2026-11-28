@@ -5,6 +5,7 @@ import {
   formatRange,
   formatTime,
   meetingsOf,
+  courseSwatch,
   type Week,
 } from '@/lib/schedule';
 import { blockBox, trackPercent } from '@/lib/weekblocks';
@@ -86,6 +87,7 @@ export default function WeekSchedule({ week, count, scheduled, ready }: WeekSche
 
                 <ol className="week-track">
                   {items.map(({ course, meeting, lane, lanes, clash }) => {
+                    const swatch = courseSwatch(course.code, meeting.tone);
                     const box = blockBox(meeting, week.start, week.end);
                     const detail = [
                       `${course.scheduleCode ?? course.code} ${course.scheduleTitle ?? course.title}`,
@@ -107,9 +109,9 @@ export default function WeekSchedule({ week, count, scheduled, ready }: WeekSche
                             '--height': box.height,
                             '--lane': lane,
                             '--lanes': lanes,
-                            '--course-bar': 'var(--maroon)',
-                            '--course-fill': 'var(--maroon)',
-                            '--course-ink': 'var(--surface)',
+                            '--course-bar': swatch.bar,
+                            '--course-fill': swatch.fill,
+                            '--course-ink': swatch.ink,
                           } as CSSProperties
                         }
                       >

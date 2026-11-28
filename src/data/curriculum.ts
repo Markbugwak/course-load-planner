@@ -272,6 +272,8 @@ export interface Meeting {
   room: string;
   /** Lecture/lab component shown alongside the room when provided. */
   component?: 'LEC' | 'LAB';
+  /** Explicit alternating timetable color; repeated blocks can alternate too. */
+  tone?: 'gold' | 'maroon';
 }
 
 export interface Course {
@@ -387,33 +389,33 @@ const OFFICIAL_SCHEDULE: Partial<Record<string, {
   meetings: Meeting[];
 }>> = {
   CPE331: {
-    meetings: [{ days: ['Mon'], start: 10 * 60, end: 13 * 60, room: 'GLE704', component: 'LEC' }],
+    meetings: [{ days: ['Mon'], start: 10 * 60, end: 13 * 60, room: 'GLE704', component: 'LEC', tone: 'maroon' }],
   },
   CPE335: {
-    meetings: [{ days: ['Wed'], start: 10 * 60, end: 13 * 60, room: 'GLE704', component: 'LEC' }],
+    meetings: [{ days: ['Wed'], start: 10 * 60, end: 13 * 60, room: 'GLE704', component: 'LEC', tone: 'gold' }],
   },
   CPE361: {
     meetings: [
-      { days: ['Mon'], start: 7 * 60, end: 10 * 60, room: 'GLE704', component: 'LEC' },
-      { days: ['Thu'], start: 7 * 60, end: 10 * 60, room: 'GLE704', component: 'LAB' },
+      { days: ['Mon'], start: 7 * 60, end: 10 * 60, room: 'GLE704', component: 'LEC', tone: 'gold' },
+      { days: ['Thu'], start: 7 * 60, end: 10 * 60, room: 'GLE704', component: 'LAB', tone: 'gold' },
     ],
   },
   CPE381: {
-    meetings: [{ days: ['Wed'], start: 15 * 60, end: 18 * 60, room: 'GLE604', component: 'LAB' }],
+    meetings: [{ days: ['Wed'], start: 15 * 60, end: 18 * 60, room: 'GLE604', component: 'LAB', tone: 'maroon' }],
   },
   CPEPE361: {
     scheduleCode: 'CPEPE361/SD',
     scheduleTitle: 'Software Development 1',
     meetings: [
-      { days: ['Mon'], start: 15 * 60, end: 18 * 60, room: 'GLE603', component: 'LAB' },
-      { days: ['Thu'], start: 15 * 60, end: 17 * 60, room: 'GLE703', component: 'LEC' },
+      { days: ['Mon'], start: 15 * 60, end: 18 * 60, room: 'GLE603', component: 'LAB', tone: 'gold' },
+      { days: ['Thu'], start: 15 * 60, end: 17 * 60, room: 'GLE703', component: 'LEC', tone: 'maroon' },
     ],
   },
   ES032: {
     termId: 'y3-s1',
     meetings: [
-      { days: ['Tue'], start: 7 * 60, end: 8 * 60, room: 'ACAD309', component: 'LEC' },
-      { days: ['Fri'], start: 7 * 60, end: 8 * 60, room: 'ONLINE', component: 'LEC' },
+      { days: ['Tue'], start: 7 * 60, end: 8 * 60, room: 'ACAD309', component: 'LEC', tone: 'maroon' },
+      { days: ['Fri'], start: 7 * 60, end: 8 * 60, room: 'ONLINE', component: 'LEC', tone: 'gold' },
     ],
   },
 };

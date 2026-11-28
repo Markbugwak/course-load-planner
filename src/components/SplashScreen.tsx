@@ -144,7 +144,7 @@ function toSplashBlocks(termId: string, ids: ReadonlySet<string>): SplashBlock[]
         lanes,
         top: box.top,
         height: Math.max(box.height, 6),
-        color: courseSwatch(course.code).bar,
+        color: courseSwatch(course.code, meeting.tone).bar,
         order,
         landsAt: BLOCKS_START + order * BLOCK_STAGGER + BLOCK_DURATION,
       });
