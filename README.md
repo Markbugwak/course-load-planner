@@ -158,8 +158,13 @@ rather than throwing.
   against them.
 - **State is a shape, not a tint.** Selected cards get a 4px gold-to-maroon edge, a check mark and
   an *Active Load* badge; clashes swap the edge to gold and add a hatch in the timetable.
-- **Motion answers actions.** The meter, card state, clash notice and undo toast animate in response
-  to what you did. Nothing plays on its own, and `prefers-reduced-motion` is respected.
+- **Motion is short and has a reason.** Durations stay under 0.35s and each one is tied to
+  something that just happened: cards and curriculum terms cascade in as a section arrives, the
+  *Active Load* badge pops when you enroll, the clash notice drops in and the clash flag pulses
+  once, a gold sheen crosses the enroll button on hover, and the meter picks up a travelling
+  highlight only once the standard load is reached or passed. Staggers cap at six items so a long
+  list never crawls. `prefers-reduced-motion: reduce` turns every animation and transition off with
+  `!important`, and `npm run smoke` asserts that rule is still in the shipped stylesheet.
 - **Fonts are self-hosted** through `@fontsource` and imported in `layout.tsx`: no third-party
   request, no render-blocking `@import`.
 - **Icons are inline SVG.** Glyphs like `⌕` are missing from many system fonts.
