@@ -270,9 +270,9 @@ export function plannedDays(courses: Course[], selected: ReadonlySet<string>): W
 }
 
 /**
- * Stable swatch for a course, hashed from its code so cards, the week grid and
- * the hero preview stay in step. Fills are light tints; bars and ink meet WCAG
- * AA on those tints.
+ * Stable swatch for a course, hashed from its code for cards and decorative
+ * previews. An explicit gold/maroon tone produces a solid, high-contrast
+ * timetable block when the meeting specifies one.
  */
 export interface CourseSwatch {
   bar: string;
@@ -291,7 +291,14 @@ const COURSE_PALETTE: CourseSwatch[] = [
   { bar: '#7a1022', fill: '#f4dfe3', ink: '#4a0a14' },
 ];
 
-export function courseSwatch(code: string): CourseSwatch {
+export function courseSwatch(code: string, tone?: 'gold' | 'maroon'): CourseSwatch {
+  if (tone === 'gold') {
+    return { bar: '#8a5b00', fill: '#e8b93b', ink: '#17110e' };
+  }
+  if (tone === 'maroon') {
+    return { bar: '#4a0a14', fill: '#7a1225', ink: '#fff' };
+  }
+
   let hash = 0;
   for (let i = 0; i < code.length; i += 1) {
     hash = (hash * 31 + code.charCodeAt(i)) >>> 0;

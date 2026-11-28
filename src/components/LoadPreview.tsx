@@ -68,7 +68,7 @@ export default function LoadPreview() {
               <span>{day.slice(0, 1)}</span>
               <div className="landing-preview-track">
                 {items.map(({ course, meeting }) => {
-                  const swatch = courseSwatch(course.code);
+                  const swatch = courseSwatch(course.code, meeting.tone);
                   const box = blockBox(meeting, week.start, week.end);
                   return (
                     <i

@@ -177,6 +177,18 @@ check('CPEPE361 uses the SD option with Monday lab and Thursday lecture',
 check('ES032 has been placed in the 3Y1 schedule Tuesday and Friday 7–8 AM',
   ALL_COURSES.find((c) => c.code === 'ES032').meetings.map((m) => [m.days, m.start, m.end, m.room, m.component]),
   [[['Tue'], 420, 480, 'ACAD309', 'LEC'], [['Fri'], 420, 480, 'ONLINE', 'LEC']]);
+const blockToneSequence = [
+  ['CPE361', 0], ['CPE331', 0], ['CPEPE361', 0], ['ES032', 0], ['CPE335', 0],
+  ['CPE381', 0], ['CPE361', 1], ['CPEPE361', 1], ['ES032', 1],
+].map(([code, index]) => ALL_COURSES.find((c) => c.code === code).meetings[index].tone);
+check('official schedule blocks alternate gold then maroon chronologically', blockToneSequence,
+  ['gold', 'maroon', 'gold', 'maroon', 'gold', 'maroon', 'gold', 'maroon', 'gold']);
+check('gold and maroon block colors use readable foregrounds',
+  [schedule.courseSwatch('CPE335', 'gold'), schedule.courseSwatch('CPE331', 'maroon')],
+  [
+    { bar: '#8a5b00', fill: '#e8b93b', ink: '#17110e' },
+    { bar: '#4a0a14', fill: '#7a1225', ink: '#fff' },
+  ]);
 check('other courses remain unscheduled and course-level sections stay unpublished',
   [ALL_COURSES.filter((c) => !hasSchedule(c)).length,
     ALL_COURSES.filter((c) => c.room !== null || c.section !== null).map((c) => c.code)], [63, []]);
