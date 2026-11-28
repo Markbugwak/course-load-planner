@@ -97,6 +97,7 @@ export default function CourseCard({ course, conflicts }: CourseCardProps) {
         <button
           type="button"
           className="btn enroll"
+          aria-pressed={enrolled}
           data-enrolled={enrolled}
           onClick={() => setCourse(course.id, !isSelected(course.id))}
         >
