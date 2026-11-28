@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Course } from '@/data/courses';
 import { STANDARD_LOAD_UNITS } from '@/data/courses';
 import { clearLoad, restoreLoad, useStudyLoad } from '@/lib/enrollment';
@@ -31,13 +31,17 @@ export default function CoursePlanner({ courses }: CoursePlannerProps) {
     if (cleared && ids.size > 0) setCleared(null);
   }, [ids, cleared]);
 
-  const load = summarize(courses, ids);
-  const conflicts = findConflicts(courses, ids);
-  const clashes = listClashes(courses, ids);
-  const week = buildWeek(courses, ids, conflicts);
+  // Cache derived planner data so search/view-only changes don't rebuild the schedule or conflicts.
+  const load = useMemo(() => summarize(courses, ids), [courses, ids]);
+  const conflicts = useMemo(() => findConflicts(courses, ids), [courses, ids]);
+  const clashes = useMemo(() => listClashes(courses, ids), [courses, ids]);
+  const week = useMemo(() => buildWeek(courses, ids, conflicts), [courses, ids, conflicts]);
 
-  const matches = courses.filter((course) => matchesQuery(course, query));
-  const visible = view === 'enrolled' ? matches.filter((course) => ids.has(course.id)) : matches;
+  const matches = useMemo(() => courses.filter((course) => matchesQuery(course, query)), [courses, query]);
+  const visible = useMemo(
+    () => (view === 'enrolled' ? matches.filter((course) => ids.has(course.id)) : matches),
+    [view, matches, ids],
+  );
 
   const handleClear = () => {
     setCleared(new Set(ids));
