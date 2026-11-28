@@ -143,10 +143,18 @@ printed.forEach(([year, term, lec, lab, total], index) => {
 check('curriculumUnits agrees with the sheet total',
   (() => { const g = curriculumUnits(); return [g.lec, g.lab, g.total]; })(), [162, 31, 193]);
 
-// --- no invented schedule data ---------------------------------------------
-check('no shipped course carries a meeting time', ALL_COURSES.filter(hasSchedule).length, 0);
-check('no shipped course carries a room', ALL_COURSES.filter((c) => c.room !== null).length, 0);
-check('no shipped course carries a section', ALL_COURSES.filter((c) => c.section !== null).length, 0);
+// --- official data plus one explicitly labelled visual demo ----------------
+const demoSchedules = ALL_COURSES.filter((c) => c.isExampleSchedule);
+check('CPE335 is the only illustrative schedule', demoSchedules.map((c) => c.code), ['CPE335']);
+check('the demo time matches the reference image',
+  demoSchedules[0]?.meetings?.map((m) => [m.days, m.start, m.end, m.room]),
+  [[['Wed'], 600, 780, 'GLE704']]);
+check('the demo location is GLE704 lecture and is marked as an example',
+  [demoSchedules[0]?.room, demoSchedules[0]?.section, demoSchedules[0]?.isExampleSchedule],
+  ['GLE704', 'LEC', true]);
+check('all non-demo courses keep schedule placeholders',
+  ALL_COURSES.filter((c) => !c.isExampleSchedule &&
+    (c.meetings !== null || c.room !== null || c.section !== null)).map((c) => c.code), []);
 check('ES085 is not part of the 2018-2019 curriculum',
   ALL_COURSES.some((c) => c.code === 'ES085'), false);
 check('no course code uses the old sample prefixes',
@@ -192,16 +200,18 @@ check('formatMeeting reads day, space, range',
   schedule.formatMeeting(meeting(['Mon', 'Wed'], 540, 630)), 'Mon · Wed 09:00–10:30');
 
 // --- null-safe schedule maths ----------------------------------------------
-/* Every real course has `meetings: null`, so these must not throw — they are the
- * calls the grid, the hero preview and the splash all make. */
+/* Unscheduled courses stay null-safe; the single demo course is explicitly
+ * separate from official data and exists only to demonstrate the timetable. */
+const unscheduledCourses = ALL_COURSES.filter((c) => !hasSchedule(c));
 check('meetingsOf turns null into an empty list', schedule.meetingsOf(ALL_COURSES[0]), []);
-check('isScheduled is false for every real course', ALL_COURSES.every((c) => !hasSchedule(c)), true);
+check('only the marked demo course has schedule data',
+  ALL_COURSES.filter(hasSchedule).map((c) => c.code), ['CPE335']);
 check('coursesClash is false for two unscheduled courses',
-  schedule.coursesClash(ALL_COURSES[0], ALL_COURSES[1]), false);
+  schedule.coursesClash(unscheduledCourses[0], unscheduledCourses[1]), false);
 check('getConflicts does not throw on a plan of unscheduled courses',
   (() => {
     try {
-      return schedule.getConflicts(ALL_COURSES, new Set(ALL_COURSES.map((c) => c.id))).size;
+      return schedule.getConflicts(unscheduledCourses, new Set(unscheduledCourses.map((c) => c.id))).size;
     } catch {
       return 'threw';
     }
@@ -209,7 +219,7 @@ check('getConflicts does not throw on a plan of unscheduled courses',
 check('getGridRange does not throw on a plan of unscheduled courses',
   (() => {
     try {
-      return schedule.getGridRange(ALL_COURSES, new Set(ALL_COURSES.map((c) => c.id)));
+      return schedule.getGridRange(unscheduledCourses, new Set(unscheduledCourses.map((c) => c.id)));
     } catch {
       return 'threw';
     }
@@ -217,8 +227,9 @@ check('getGridRange does not throw on a plan of unscheduled courses',
 check('a fully unscheduled plan builds an empty week without throwing',
   (() => {
     try {
-      const ids = new Set(ALL_COURSES.map((c) => c.id));
-      const week = schedule.buildWeek(ALL_COURSES, ids, schedule.findConflicts(ALL_COURSES, ids));
+      const ids = new Set(unscheduledCourses.map((c) => c.id));
+      const week = schedule.buildWeek(unscheduledCourses, ids,
+        schedule.findConflicts(unscheduledCourses, ids));
       return week.days.length;
     } catch {
       return 'threw';

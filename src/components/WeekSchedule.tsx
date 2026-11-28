@@ -33,6 +33,7 @@ export interface WeekScheduleProps {
  * reader user on focus.
  */
 export default function WeekSchedule({ week, count, scheduled, ready }: WeekScheduleProps) {
+  const hasExample = week.days.some(({ items }) => items.some(({ course }) => course.isExampleSchedule));
   const hours: number[] = [];
   for (let minute = week.start; minute <= week.end; minute += 60) hours.push(minute);
 
@@ -45,7 +46,9 @@ export default function WeekSchedule({ week, count, scheduled, ready }: WeekSche
     <section className="week" id="week" aria-labelledby="week-heading">
       <div className="section-head">
         <h2 id="week-heading">Your week</h2>
-        {scheduled > 0 ? (
+        {hasExample ? (
+          <p className="section-note">Example block for illustration only — not an official schedule.</p>
+        ) : scheduled > 0 ? (
           <p className="section-note">Overlapping classes sit side by side and are marked.</p>
         ) : null}
       </div>
@@ -90,12 +93,14 @@ export default function WeekSchedule({ week, count, scheduled, ready }: WeekSche
                       `${course.code} ${course.title}`,
                       `${formatDays(meeting.days)} ${formatRange(meeting.start, meeting.end)}`,
                       course.where,
+                      ...(course.isExampleSchedule ? ['Example only — not an official schedule'] : []),
                     ].join(', ');
                     return (
                       <li
                         key={course.id}
                         className="week-block"
                         data-clash={clash}
+                        data-example={course.isExampleSchedule || undefined}
                         data-lanes={lanes}
                         title={detail}
                         aria-describedby={`week-detail-${course.id}`}
