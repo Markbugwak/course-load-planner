@@ -44,3 +44,32 @@ test('clear load can be undone', async ({ page }) => {
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText('3 / 18 units')).toBeVisible();
 });
+
+test('keyboard shortcuts focus and clear search', async ({ page }) => {
+  await page.locator('main').click({ position: { x: 10, y: 10 } });
+  await page.keyboard.press('/');
+  const search = page.getByRole('searchbox', { name: 'Search courses' });
+  await expect(search).toBeFocused();
+  await search.fill('ES085');
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveValue('');
+  await expect(page.locator('.course-card')).toHaveCount(4);
+});
+
+test('day filter and sort controls are accessible and functional', async ({ page }) => {
+  const day = page.getByRole('combobox', { name: 'Filter courses by day' });
+  await day.selectOption('Thu');
+  await expect(page.locator('.course-card')).toHaveCount(2);
+  await day.selectOption('any');
+  const sort = page.getByRole('combobox', { name: 'Sort courses' });
+  await sort.selectOption('title');
+  const titles = await page.locator('.course-title').allTextContents();
+  expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)));
+});
+
+test('empty enrolled view provides reset recovery', async ({ page }) => {
+  await page.getByRole('button', { name: /In my load/ }).click();
+  await expect(page.getByText('Your load is empty.')).toBeVisible();
+  await page.getByRole('button', { name: 'Reset filters' }).click();
+  await expect(page.locator('.course-card')).toHaveCount(4);
+});
