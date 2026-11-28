@@ -9,7 +9,8 @@
     "check": "node --experimental-strip-types scripts/check.mjs",
     "test": "npm run check",
     "typecheck": "tsc --noEmit",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "test:e2e": "npx playwright test"
   },
   "engines": {
     "node": ">=22.6"
