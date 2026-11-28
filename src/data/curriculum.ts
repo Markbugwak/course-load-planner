@@ -240,13 +240,9 @@ export const allCurriculumCodes: string[] = curriculum.flatMap((term) =>
    Planner model
    --------------------------------------------------------------------------
    Everything below is derived from `curriculum` above. The curriculum sheet is
-   the ONLY source of subjects: codes, titles and units are never edited here.
-   One explicitly marked CPE335 demo schedule comes from the user's reference
-   image; it is not official schedule data.
-
-   No official schedule has been published for these terms. Courses carry the
-   placeholders below unless explicitly marked as an illustrative demo record.
-   The one demo record is a user-requested visual example, not an official time.
+   the ONLY source of subject titles and units. The user's official current-term
+   schedule is transcribed separately below; its ES032 placement is a personal
+   planner override and does not alter the printed curriculum sheet.
    ========================================================================== */
 
 /**
@@ -274,6 +270,8 @@ export interface Meeting {
   start: number;
   end: number;
   room: string;
+  /** Lecture/lab component shown alongside the room when provided. */
+  component?: 'LEC' | 'LAB';
 }
 
 export interface Course {
@@ -291,14 +289,10 @@ export interface Course {
   section: string | null;
   /** null when the course has no published meeting yet. */
   meetings: Meeting[] | null;
-  /** True only for the clearly labelled illustrative meeting used in the demo. */
-  isExampleSchedule?: boolean;
-  /**
-   * Display labels, derived here from the placeholders so the card, the search
-   * index and the week tooltip can never disagree about what "unscheduled"
-   * looks like. `where` is "GLE603 - H1" once a schedule exists, "GLE--- - H-"
-   * until then; `meets` is the meeting line or "TBA".
-   */
+  /** Optional label for a selected variant of an elective slot. */
+  scheduleCode?: string;
+  scheduleTitle?: string;
+  /** Meeting-location summary or the placeholder; shared by card and search. */
   where: string;
   meets: string;
   /** For an elective slot: the subjects that may fill it. */
@@ -385,21 +379,58 @@ export function meetsLabel(meetings: Meeting[] | null): string {
     .join(', ');
 }
 
-/* Visual-only example transcribed from the user's reference screenshot.
-   This is deliberately marked as a demo in the UI; it is not official data. */
-const EXAMPLE_SCHEDULES: Partial<Record<string, { room: string; section: string; meetings: Meeting[] }>> = {
+/** Official schedule supplied by the user for the current 3rd Year · 1st Semester. */
+const OFFICIAL_SCHEDULE: Partial<Record<string, {
+  termId?: TermId;
+  scheduleCode?: string;
+  scheduleTitle?: string;
+  meetings: Meeting[];
+}>> = {
+  CPE331: {
+    meetings: [{ days: ['Mon'], start: 10 * 60, end: 13 * 60, room: 'GLE704', component: 'LEC' }],
+  },
   CPE335: {
-    room: 'GLE704',
-    section: 'LEC',
-    meetings: [{ days: ['Wed'], start: 10 * 60, end: 13 * 60, room: 'GLE704' }],
+    meetings: [{ days: ['Wed'], start: 10 * 60, end: 13 * 60, room: 'GLE704', component: 'LEC' }],
+  },
+  CPE361: {
+    meetings: [
+      { days: ['Mon'], start: 7 * 60, end: 10 * 60, room: 'GLE704', component: 'LEC' },
+      { days: ['Thu'], start: 7 * 60, end: 10 * 60, room: 'GLE704', component: 'LAB' },
+    ],
+  },
+  CPE381: {
+    meetings: [{ days: ['Wed'], start: 15 * 60, end: 18 * 60, room: 'GLE604', component: 'LAB' }],
+  },
+  CPEPE361: {
+    scheduleCode: 'CPEPE361/SD',
+    scheduleTitle: 'Software Development 1',
+    meetings: [
+      { days: ['Mon'], start: 15 * 60, end: 18 * 60, room: 'GLE603', component: 'LAB' },
+      { days: ['Thu'], start: 15 * 60, end: 17 * 60, room: 'GLE703', component: 'LEC' },
+    ],
+  },
+  ES032: {
+    termId: 'y3-s1',
+    meetings: [
+      { days: ['Tue'], start: 7 * 60, end: 8 * 60, room: 'ACAD309', component: 'LEC' },
+      { days: ['Fri'], start: 7 * 60, end: 8 * 60, room: 'ONLINE', component: 'LEC' },
+    ],
   },
 };
 
+/** Format a specific meeting's room and component as shown on the official timetable. */
+export function meetingLocationLabel(meeting: Meeting): string {
+  return meeting.component ? `${meeting.room} ${meeting.component}` : meeting.room;
+}
+
+function whereForMeetings(meetings: Meeting[] | null): string {
+  if (!meetings?.length) return whereLabel(null, null);
+  return [...new Set(meetings.map(meetingLocationLabel))].join(' · ');
+}
+
 function toCourse(termId: TermId, course: CurriculumCourse): Course {
-  const example = EXAMPLE_SCHEDULES[course.code];
-  const room = example?.room ?? null;
-  const section = example?.section ?? null;
-  const meetings = example?.meetings ?? null;
+  const schedule = OFFICIAL_SCHEDULE[course.code];
+  const meetings = schedule?.meetings ?? null;
   return {
     id: course.code,
     termId,
@@ -408,11 +439,13 @@ function toCourse(termId: TermId, course: CurriculumCourse): Course {
     lecUnits: course.lec,
     labUnits: course.lab,
     units: course.lec + course.lab,
-    room,
-    section,
+    /* The image lists room/component, not a distinct university section. */
+    room: null,
+    section: null,
     meetings,
-    isExampleSchedule: Boolean(example),
-    where: whereLabel(room, section),
+    scheduleCode: schedule?.scheduleCode,
+    scheduleTitle: schedule?.scheduleTitle,
+    where: whereForMeetings(meetings),
     meets: meetsLabel(meetings),
     electiveOptions: optionsFor(course),
     prereq: course.prereq,
@@ -420,11 +453,18 @@ function toCourse(termId: TermId, course: CurriculumCourse): Course {
   };
 }
 
+const CURRICULUM_COURSES: { sourceTermId: TermId; course: CurriculumCourse }[] = TERMS.flatMap((meta) => {
+  const entry = curriculum.find((term) => term.year === meta.year && term.term === meta.term);
+  return entry ? entry.courses.map((course) => ({ sourceTermId: meta.id, course })) : [];
+});
+
 const COURSES_BY_TERM = new Map<TermId, Course[]>(
-  TERMS.map((meta) => {
-    const entry = curriculum.find((t) => t.year === meta.year && t.term === meta.term);
-    return [meta.id, entry ? entry.courses.map((course) => toCourse(meta.id, course)) : []];
-  }),
+  TERMS.map((meta) => [
+    meta.id,
+    CURRICULUM_COURSES.filter(({ sourceTermId, course }) =>
+      (OFFICIAL_SCHEDULE[course.code]?.termId ?? sourceTermId) === meta.id,
+    ).map(({ course }) => toCourse(meta.id, course)),
+  ]),
 );
 
 /** Every subject in every term, in curriculum order. */

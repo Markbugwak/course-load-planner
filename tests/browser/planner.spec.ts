@@ -3,11 +3,10 @@ import { test, expect } from '@playwright/test';
 /**
  * Browser checks for the planner.
  *
- * The curriculum has no published schedule yet. CPE335 has one explicitly
- * labelled illustrative time from the user's reference image so the week-block
- * design can be explained; all other courses remain unscheduled. The overlap
- * maths itself is covered in `scripts/check.mjs`, and the conflict UI was
- * verified against a throwaway fixture.
+ * The curriculum sheet remains the source for course titles and units; meeting
+ * times for the user's current third-year, first-semester schedule come from
+ * their supplied official timetable. The overlap maths is covered in
+ * `scripts/check.mjs`, and the conflict UI was verified against a throwaway fixture.
  *
  * The default term is 1st Year · 1st Semester: CPE131/1, CPE161/3, CHEM131/3,
  * CHEM181/1, MATH031/3, MATH137/3, NSTP111/3, PE103/2, PSYCH031/3, STS031/3 —
@@ -174,19 +173,26 @@ test('study load changes are announced to assistive technology', async ({ page }
   await expect(announcement).toContainText('2 courses, 6 units.');
 });
 
-test('the illustrative CPE335 example shows a maroon block and its time', async ({ page }) => {
+test('the provided 3Y1 official schedule renders timed maroon blocks', async ({ page }) => {
   await page.getByRole('combobox', { name: 'Choose which term to plan' }).selectOption('y3-s1');
-  await page.getByRole('button', { name: /Add to plan CPE335/ }).click();
+  for (const code of ['CPE331', 'CPE335', 'CPE361', 'CPE381', 'CPEPE361', 'ES032']) {
+    await page.getByRole('button', { name: new RegExp(`Add to plan ${code}`) }).click();
+  }
 
-  const block = page.locator('.week-block');
-  await expect(block).toHaveCount(1);
-  await expect(block).toHaveAttribute('data-example', 'true');
-  await expect(block.locator('.week-code')).toHaveText('CPE335');
-  await expect(block.locator('.week-time')).toHaveText('10:00–13:00');
-  await expect(page.getByText('Example block for illustration only — not an official schedule.')).toBeVisible();
-  await expect(page.locator('.course-card').filter({ hasText: 'CPE335' })
-    .getByText('Example schedule only — not official.')).toBeVisible();
-  await expect(block).toHaveCSS('background-color', 'rgb(122, 18, 37)');
+  const blocks = page.locator('.week-block');
+  await expect(blocks).toHaveCount(9);
+
+  const cpe335 = blocks.filter({ has: page.locator('.week-code', { hasText: 'CPE335' }) });
+  await expect(cpe335).toHaveCount(1);
+  await expect(cpe335.locator('.week-time')).toHaveText('10:00–13:00');
+  await expect(cpe335.locator('.week-where')).toHaveText('GLE704 LEC');
+  await expect(cpe335).toHaveCSS('background-color', 'rgb(122, 18, 37)');
+
+  await expect(blocks.filter({ has: page.locator('.week-code', { hasText: 'CPEPE361/SD' }) }))
+    .toHaveCount(2);
+  await expect(blocks.filter({ has: page.locator('.week-code', { hasText: 'ES032' }) }))
+    .toHaveCount(2);
+  await expect(page.getByText('ES032 is placed in this term as requested.')).toBeVisible();
 });
 
 test('an unscheduled course is not drawn on the grid but still counts', async ({ page }) => {

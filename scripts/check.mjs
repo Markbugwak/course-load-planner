@@ -113,10 +113,18 @@ const expectedTerms = [
 ];
 
 expectedTerms.forEach(([id, subjects, units]) => {
-  const courses = coursesForTerm(id);
-  check(`${id} offers the ${subjects} subjects on the sheet`, courses.length, subjects);
-  check(`${id} totals ${units} units`, courses.reduce((n, c) => n + c.units, 0), units);
+  const meta = TERMS.find((term) => term.id === id);
+  const sheetTerm = curriculum.find((term) => term.year === meta.year && term.term === meta.term);
+  check(`${id} curriculum term offers the ${subjects} subjects on the sheet`, sheetTerm.courses.length, subjects);
+  check(`${id} curriculum term totals ${units} units`,
+    sheetTerm.courses.reduce((n, c) => n + c.lec + c.lab, 0), units);
 });
+check('the planner moves ES032 into the active 3Y1 schedule term',
+  [coursesForTerm('y3-s1').some((c) => c.code === 'ES032'),
+    coursesForTerm('y4-s1').some((c) => c.code === 'ES032')], [true, false]);
+check('the 3Y1 planner includes the six scheduled subjects from the provided timetable',
+  coursesForTerm('y3-s1').filter(hasSchedule).map((c) => c.code).sort(),
+  ['CPE331', 'CPE335', 'CPE361', 'CPE381', 'CPEPE361', 'ES032']);
 
 check('the curriculum offers 69 subjects in total', ALL_COURSES.length, 69);
 check('the curriculum totals 193 units', ALL_COURSES.reduce((n, c) => n + c.units, 0), 193);
@@ -143,18 +151,35 @@ printed.forEach(([year, term, lec, lab, total], index) => {
 check('curriculumUnits agrees with the sheet total',
   (() => { const g = curriculumUnits(); return [g.lec, g.lab, g.total]; })(), [162, 31, 193]);
 
-// --- official data plus one explicitly labelled visual demo ----------------
-const demoSchedules = ALL_COURSES.filter((c) => c.isExampleSchedule);
-check('CPE335 is the only illustrative schedule', demoSchedules.map((c) => c.code), ['CPE335']);
-check('the demo time matches the reference image',
-  demoSchedules[0]?.meetings?.map((m) => [m.days, m.start, m.end, m.room]),
-  [[['Wed'], 600, 780, 'GLE704']]);
-check('the demo location is GLE704 lecture and is marked as an example',
-  [demoSchedules[0]?.room, demoSchedules[0]?.section, demoSchedules[0]?.isExampleSchedule],
-  ['GLE704', 'LEC', true]);
-check('all non-demo courses keep schedule placeholders',
-  ALL_COURSES.filter((c) => !c.isExampleSchedule &&
-    (c.meetings !== null || c.room !== null || c.section !== null)).map((c) => c.code), []);
+// --- official schedule supplied for the current semester -------------------
+const officialSchedule = ALL_COURSES.filter(hasSchedule).sort((a, b) => a.code.localeCompare(b.code));
+check('the six scheduled course codes match the supplied image',
+  officialSchedule.map((c) => c.code),
+  ['CPE331', 'CPE335', 'CPE361', 'CPE381', 'CPEPE361', 'ES032']);
+check('CPE331 is Monday 10 AM–1 PM in GLE704 lecture',
+  ALL_COURSES.find((c) => c.code === 'CPE331').meetings.map((m) => [m.days, m.start, m.end, m.room, m.component]),
+  [[['Mon'], 600, 780, 'GLE704', 'LEC']]);
+check('CPE335 is Wednesday 10 AM–1 PM in GLE704 lecture',
+  ALL_COURSES.find((c) => c.code === 'CPE335').meetings.map((m) => [m.days, m.start, m.end, m.room, m.component]),
+  [[['Wed'], 600, 780, 'GLE704', 'LEC']]);
+check('CPE361 has the Monday lecture and Thursday lab',
+  ALL_COURSES.find((c) => c.code === 'CPE361').meetings.map((m) => [m.days, m.start, m.end, m.room, m.component]),
+  [[['Mon'], 420, 600, 'GLE704', 'LEC'], [['Thu'], 420, 600, 'GLE704', 'LAB']]);
+check('CPE381 is Wednesday 3 PM–6 PM in GLE604 lab',
+  ALL_COURSES.find((c) => c.code === 'CPE381').meetings.map((m) => [m.days, m.start, m.end, m.room, m.component]),
+  [[['Wed'], 900, 1080, 'GLE604', 'LAB']]);
+check('CPEPE361 uses the SD option with Monday lab and Thursday lecture',
+  [ALL_COURSES.find((c) => c.code === 'CPEPE361').scheduleCode,
+    ALL_COURSES.find((c) => c.code === 'CPEPE361').scheduleTitle,
+    ALL_COURSES.find((c) => c.code === 'CPEPE361').meetings.map((m) => [m.days, m.start, m.end, m.room, m.component])],
+  ['CPEPE361/SD', 'Software Development 1',
+    [[['Mon'], 900, 1080, 'GLE603', 'LAB'], [['Thu'], 900, 1020, 'GLE703', 'LEC']]]);
+check('ES032 has been placed in the 3Y1 schedule Tuesday and Friday 7–8 AM',
+  ALL_COURSES.find((c) => c.code === 'ES032').meetings.map((m) => [m.days, m.start, m.end, m.room, m.component]),
+  [[['Tue'], 420, 480, 'ACAD309', 'LEC'], [['Fri'], 420, 480, 'ONLINE', 'LEC']]);
+check('other courses remain unscheduled and course-level sections stay unpublished',
+  [ALL_COURSES.filter((c) => !hasSchedule(c)).length,
+    ALL_COURSES.filter((c) => c.room !== null || c.section !== null).map((c) => c.code)], [63, []]);
 check('ES085 is not part of the 2018-2019 curriculum',
   ALL_COURSES.some((c) => c.code === 'ES085'), false);
 check('no course code uses the old sample prefixes',
@@ -200,12 +225,12 @@ check('formatMeeting reads day, space, range',
   schedule.formatMeeting(meeting(['Mon', 'Wed'], 540, 630)), 'Mon · Wed 09:00–10:30');
 
 // --- null-safe schedule maths ----------------------------------------------
-/* Unscheduled courses stay null-safe; the single demo course is explicitly
- * separate from official data and exists only to demonstrate the timetable. */
+/* Unscheduled courses stay null-safe; timetable entries come from the user's
+ * official current-semester schedule image. */
 const unscheduledCourses = ALL_COURSES.filter((c) => !hasSchedule(c));
 check('meetingsOf turns null into an empty list', schedule.meetingsOf(ALL_COURSES[0]), []);
-check('only the marked demo course has schedule data',
-  ALL_COURSES.filter(hasSchedule).map((c) => c.code), ['CPE335']);
+check('a representative official course has a scheduled meeting',
+  hasSchedule(ALL_COURSES.find((c) => c.code === 'CPE335')), true);
 check('coursesClash is false for two unscheduled courses',
   schedule.coursesClash(unscheduledCourses[0], unscheduledCourses[1]), false);
 check('getConflicts does not throw on a plan of unscheduled courses',

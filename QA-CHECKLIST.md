@@ -40,7 +40,7 @@ Use this checklist before presenting or releasing the Course Load Planner. Autom
 - [ ] Contrast-check any newly changed color or component.
 
 ## Data / expectations
-- [ ] Confirm the single CPE335 Wednesday 10:00–13:00 block is visibly marked as an example only (not official); all other courses remain `TBA` / `GLE--- - H-` until schedules are published.
+- [ ] Confirm the 3Y1 timetable entries from the user's official image render as maroon blocks with times below codes; ES032 appears in the planner's 3Y1 term per the user's instruction while `/curriculum` preserves its printed 4Y1 placement.
 - [ ] Confirm the standard unit-load setting matches the assignment requirements.
 
 ## Performance review

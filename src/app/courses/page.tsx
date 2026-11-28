@@ -43,8 +43,10 @@ export default function CoursesPage() {
           labUnits={course.labUnits}
           room={course.room}
           section={course.section}
+          where={course.where}
           meetings={course.meetings}
-          isExampleSchedule={course.isExampleSchedule}
+          scheduleCode={course.scheduleCode}
+          scheduleTitle={course.scheduleTitle}
           electiveOptions={course.electiveOptions}
           termId={course.termId}
         />
