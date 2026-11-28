@@ -531,6 +531,24 @@ ol {
   color: var(--muted);
 }
 
+.data-note {
+  max-width: 68ch;
+  margin-top: var(--space-4);
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--green-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.data-note strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 /* ==========================================================================
    Sections
    ========================================================================== */

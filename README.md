@@ -9,7 +9,7 @@ Built with Next.js 15 (App Router) and React 19. No UI framework, no state libra
 framework: the design language is hand-written CSS and the only dependencies are Next, React and
 three self-hosted font packages.
 
-## Run it
+## Data disclaimer\n\nThe current course dataset is illustrative, based on a sample set for demonstrating planner features. Sections, rooms, and meeting times are placeholders, not official CIT–U offerings. Confirm current offerings with the university before relying on a plan for enrolment.\n\n## Run it
 
 ```bash
 npm install
