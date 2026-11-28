@@ -25,20 +25,20 @@ metadata — they are still illustrative placeholders, invented to make the
 schedule features demonstrable. Confirm current offerings and the live timetable
 with the university before relying on a plan for enrolment.
 
-The planner's own catalog is the four courses from the final lecture lab
-(`src/data/courses.ts`), which the exam asks for. Checked against the official
-sheet:
+The planner catalog (`src/data/courses.ts`) is a sample load used to demonstrate
+clashes, 08:00 classes, and going over 18 units. Meeting times, rooms and
+sections are illustrative. Codes and titles follow the official sheet where they
+exist:
 
-| Lab deck | Official sheet | Note |
+| Planner catalog | Official sheet | Note |
 | --- | --- | --- |
-| `CPEPE361` Software Dev 1, 3 units | `CPEPE361` Track Course 1, 2 lec + 1 lab = 3 units | Matches. The sheet's elective list names `CPEPE361/SD (Software Development 1)`, the Software Development track variant |
+| `CPE361` Software Development 1, 3 units | `CPE361` Logic Circuits and Design (4 units); Software Development 1 is `CPEPE361/SD` | Planner uses `CPE361` so the code is not a doubled `CPEPE` prefix |
 | `CPE363` Software Design, 3 units | `CPE363` Software Design, 3 lec + 1 lab = **4 units** | Title matches; the sheet is worth one unit more |
-| `CPE463` Computer Arch, 4 units | `CPE463` Computer Architecture and Organization, 3 lec + 1 lab = 4 units | Matches |
-| `ES085` Computer Prog 2, 2 units | — | **Not in the 2018–2019 curriculum.** The nearest subjects are `CPE162` Programming Logic and Design 2 (3 units) and `CPE262` Object Oriented Programming 2 for CPE (2 units) |
+| `CPE463` Computer Architecture, 4 units | `CPE463` Computer Architecture and Organization, 4 units | Short official title |
+| `ES085` Computer Programming 2, 2 units | — | **Not in the 2018–2019 curriculum** |
+| `CPE330`, `CPE331`, `CPE461` | Same codes on the sheet | Extra sample meetings so overload and a second clash are demonstrable |
 
-The four are left exactly as the lab deck specifies, because that is what the
-exam asks to be rendered. `npm run check` pins both the agreement and the
-disagreement.
+`npm run check` pins the official sheet totals and the planner catalog separately.
 
 ## Run it
 
@@ -75,20 +75,21 @@ or newer. `package.json` declares this in `engines`. Browser tests require Playw
   against `src/data/curriculum.ts`; its meeting times and rooms are invented, and
   include two deliberate overlaps so clash detection has something to find.
 - **Course list.** Each card shows code, title, units, meeting days and time, room and section.
-- **Enroll and drop.** Each card toggles independently between **Enroll Now** and
-  **Enrolled (Click to Drop)**, and shows a gold *Active Load* badge with the units it contributes.
-  Buttons carry the course code in their accessible name ("Enrolled (Click to Drop) CPE363"), so a
-  screen reader can tell four identical visible labels apart.
+- **Add and remove.** Each card toggles independently between **Add to plan** and **In your plan**
+  with a secondary **Remove**. Units added to the plan show as a plain `+3 units` label. Buttons
+  carry the course code in their accessible name ("Remove CPE363"), so a screen reader can tell
+  identical visible labels apart.
 - **Study load bar.** Sticky summary of courses and units against the 18-unit standard, with a
-  meter and a sentence that states where you stand: units left, standard load reached, or units
-  over and an overload permit needed. Colour is never the only signal.
+  visible meter track and a sentence that states where you stand: units left, full standard load,
+  or units over. Colour is never the only signal.
 - **Clash detection.** Selected courses that share a day and overlap in time are flagged in four
-  places: the load bar (a link to the details), a notice that names both classes and the exact
-  window they share, the cards, and the weekly timetable. The notice offers a "Drop" button for
-  either class. Back-to-back classes are not a clash.
-- **Your week.** The selected classes laid out by day and time. Overlapping classes sit side by
-  side with a hatch pattern, so the clash is visible without relying on colour. Below 1100px the
-  same markup becomes a day-by-day agenda. Saturday appears only when a selected class meets then.
+  places: the load bar (a conflict badge), a notice that names both classes and the exact window
+  they share, the cards, and the weekly timetable. Hovering or focusing **Add to plan** previews a
+  clash without blocking it. Back-to-back classes are not a clash.
+- **Your week.** The selected classes laid out by day and time, coloured to match their cards.
+  Overlapping classes sit side by side with a hatch pattern. From 1100px up the week is a sticky
+  side panel; below that, a Courses / Week toggle and a horizontally scrollable grid with sticky
+  day headers. Saturday appears only when a selected class meets then.
 - **Search.** Filters by code, title, section, room or meeting day. Every word must match, spaces
   are ignored (`cpe 363` finds `CPE363`). Press `/` or `Ctrl+K` (Windows/Linux) /
   `Cmd+K` (macOS) to focus search; `Escape` clears it.
@@ -114,10 +115,12 @@ src/
     CoursePlanner.tsx   client: search, view filter, undo, wiring
     CourseCard.tsx      client: one course, own enrollment state
     StudyLoadBar.tsx    sticky load summary
-    ConflictNotice.tsx  plain-language clash list with Drop actions
-    WeekSchedule.tsx    weekly timetable / agenda
+    ConflictNotice.tsx  plain-language clash list with Remove actions
+    WeekSchedule.tsx    weekly timetable
     SearchField.tsx     search input, "/", Ctrl/Cmd+K, Escape
     PlannerLink.tsx     landing call to action, aware of a saved load
+    LoadPreview.tsx     landing mini week and unit meter
+    LogoMark.tsx        brand mark
     Icons.tsx           inline SVG icons
   data/courses.ts       Course type, course data, standard load
   lib/
@@ -209,7 +212,7 @@ npm run smoke
 npm run test:e2e
 ```
 
-The GitHub Actions **Quality gate** also runs the production smoke and Playwright browser tests. `npm run check` runs 116 logic checks covering time formatting, overlap and back-to-back rules, clash listing, unit totals, load status (empty / under / full / over), week layout and lane assignment, search matching, the persisted store (hydration, idempotence, persistence on every change, undo merging, corrupt storage), the card-slotting invariant the planner relies on, every unit total on the official curriculum sheet, and agreement between the planner's third-year catalog and that sheet. `npm run smoke` adds 19 HTTP checks against a running production server, including that `prefers-reduced-motion` still disables all animation in the shipped stylesheet.
+The GitHub Actions **Quality gate** also runs the production smoke and Playwright browser tests. `npm run check` runs 125 logic checks covering time formatting, overlap and back-to-back rules, clash listing, unit totals, load status (empty / under / full / over), week layout and lane assignment, search matching, the persisted store (hydration, idempotence, persistence on every change, undo merging, corrupt storage), the card-slotting invariant the planner relies on, every unit total on the official curriculum sheet, and agreement between the planner's third-year catalog and that sheet. `npm run smoke` adds 22 HTTP checks against a running production server, including that `prefers-reduced-motion` still disables all animation in the shipped stylesheet.
 
 Browser tests cover enrollment and dropping, clash detection, search, reload persistence, and clear/undo flows. There is no component test runner in the project and no lint configuration; `npm run typecheck` covers types.
 

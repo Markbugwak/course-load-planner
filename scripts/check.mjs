@@ -59,7 +59,7 @@ check('one selected course has no conflicts', schedule.findConflicts(courses, ne
 const pair = schedule.findConflicts(courses, new Set(['c1', 'c2']));
 check('a clashing pair is reported from both sides', [pair.get('c1')?.[0]?.code, pair.get('c2')?.[0]?.code], [
   'CPE363',
-  'CPEPE361',
+  'CPE361',
 ]);
 check('a clashing pair counts once', schedule.countClashes(pair), 1);
 
@@ -70,9 +70,14 @@ check('unselected courses never produce conflicts', schedule.countClashes(allFou
 check('empty load', schedule.summarize(courses, new Set()), { count: 0, units: 0 });
 check('two courses total 7 units', schedule.summarize(courses, new Set(['c1', 'c4'])), { count: 2, units: 7 });
 check(
-  'all four courses total 12 units',
+  'the original four courses total 12 units',
   schedule.summarize(courses, new Set(['c1', 'c2', 'c3', 'c4'])),
   { count: 4, units: 12 },
+);
+check(
+  'the full sample catalog totals 22 units',
+  schedule.summarize(courses, new Set(courses.map((course) => course.id))),
+  { count: 7, units: 22 },
 );
 check('standard load is 18 units', STANDARD_LOAD_UNITS, 18);
 
@@ -103,7 +108,7 @@ check(
 const everything = new Set(['c1', 'c2', 'c3', 'c4']);
 const clashList = schedule.listClashes(courses, everything);
 check('listClashes finds each pair once', clashList.length, 1);
-check('listClashes names both courses', [clashList[0].a.code, clashList[0].b.code], ['CPEPE361', 'CPE363']);
+check('listClashes names both courses', [clashList[0].a.code, clashList[0].b.code], ['CPE361', 'CPE363']);
 check('listClashes ignores courses that are not selected', schedule.listClashes(courses, new Set(['c1'])).length, 0);
 
 // --- load status -----------------------------------------------------------
@@ -122,11 +127,11 @@ const pairSet = new Set(['c1', 'c2']);
 const clashWeek = schedule.buildWeek(courses, pairSet, schedule.findConflicts(courses, pairSet));
 const monday = clashWeek.days[0].items;
 check('clashing classes share a day side by side', monday.map((i) => [i.course.code, i.lane, i.lanes]), [
-  ['CPEPE361', 0, 2],
+  ['CPE361', 0, 2],
   ['CPE363', 1, 2],
 ]);
 check('clashing classes are flagged', monday.every((i) => i.clash), true);
-check('week range is trimmed to the classes, with a minimum span', [clashWeek.start, clashWeek.end], [540, 900]);
+check('week range keeps a minimum 08:00–17:00 window', [clashWeek.start, clashWeek.end], [480, 1020]);
 check('days without classes are empty', clashWeek.days[1].items.length, 0);
 
 const fullWeek = schedule.buildWeek(courses, everything, schedule.findConflicts(courses, everything));
@@ -163,11 +168,12 @@ check('a class that starts as another ends can reuse its lane', chainWeek.days[0
 
 // --- search ----------------------------------------------------------------
 const ids = (query) => courses.filter((c) => matchesQuery(c, query)).map((c) => c.id);
-check('empty search matches everything', ids(''), ['c1', 'c2', 'c3', 'c4']);
-check('whitespace-only search matches everything', ids('   '), ['c1', 'c2', 'c3', 'c4']);
+const allIds = courses.map((course) => course.id);
+check('empty search matches everything', ids(''), allIds);
+check('whitespace-only search matches everything', ids('   '), allIds);
 check('search is case-insensitive on title', ids('SOFTWARE'), ['c1', 'c2']);
 check('a code typed with a space still matches', ids('cpe 363'), ['c2']);
-check('search by room', ids('tl-402'), ['c1']);
+check('search by room', ids('gle703'), ['c1', 'c5']);
 check('search by meeting day', ids('thu'), ['c3', 'c4']);
 check('every word must match', ids('arch thu'), ['c4']);
 check('no match returns nothing', ids('zzz'), []);
@@ -223,7 +229,7 @@ check('formatTime handles the last minute of a day', schedule.formatTime(1439), 
 check('same time on different weekdays is not a clash', schedule.meetingsOverlap({ days: ['Mon'], start: 540, end: 600, room: 'A' }, { days: ['Tue'], start: 540, end: 600, room: 'B' }), false);
 check('identical meeting windows collide', schedule.overlapOf({ days: ['Fri'], start: 540, end: 600, room: 'A' }, { days: ['Fri'], start: 540, end: 600, room: 'B' }), { days: ['Fri'], start: 540, end: 600 });
 check('empty search matches all with whitespace', matchesQuery(c1, '   '), true);
-check('search can match section', matchesQuery(c1, 'cpe 3a'), true);
+check('search can match section', matchesQuery(c1, 'h1'), true);
 check('search can match title fragments', matchesQuery(c4, 'arch'), true);
 const triple = [ { ...saturdayCourse, id: 'p', meeting: { days: ['Wed'], start: 540, end: 660, room: 'A' } }, { ...saturdayCourse, id: 'q', meeting: { days: ['Wed'], start: 570, end: 630, room: 'B' } }, { ...saturdayCourse, id: 'r', meeting: { days: ['Wed'], start: 600, end: 690, room: 'C' } } ];
 const tripleSelected = new Set(['p', 'q', 'r']);
@@ -324,32 +330,44 @@ check('elective slots list their options', electives.every((slot) => slot.option
 const byCode = new Map(allCurriculumCodes.map((code, i) => [code, i]));
 check('CPEPE361, CPE363 and CPE463 are real curriculum subjects',
   ['CPEPE361', 'CPE363', 'CPE463'].every((code) => byCode.has(code)), true);
-check('CPEPE361 is worth 3 units on the sheet, matching the lab deck',
+check('CPEPE361 is worth 3 units on the sheet',
   (() => { const c = curriculum.flatMap((t) => t.courses).find((x) => x.code === 'CPEPE361'); return c.lec + c.lab; })(), 3);
+check('planner catalog uses CPE361, not a doubled CPEPE prefix', courses.some((course) => course.code === 'CPE361'), true);
+check('no planner code uses a doubled CPEPE prefix', courses.some((course) => course.code.startsWith('CPEPE')), false);
 check('ES085 is not part of the 2018-2019 curriculum', byCode.has('ES085'), false);
 
+check('toMinutes(9, 30) is 570', schedule.toMinutes(9, 30), 570);
+check('overlaps aliases meetingsOverlap', schedule.overlaps(c1.meeting, c2.meeting), true);
+check('getConflicts aliases findConflicts', schedule.getConflicts(courses, new Set(['c1', 'c2'])).size, 2);
+check('getGridRange empty load uses the 08:00–17:00 floor', schedule.getGridRange(courses, new Set()), { start: 480, end: 1020 });
+check('courseSwatch is stable for a code', schedule.courseSwatch('CPE361'), schedule.courseSwatch('CPE361'));
+check('courseSwatch differs across codes', schedule.courseSwatch('CPE361').bar !== schedule.courseSwatch('ES085').bar || schedule.courseSwatch('CPE361').fill !== schedule.courseSwatch('ES085').fill, true);
 /* --- planner catalogs ---------------------------------------------------- *
- * The planner can switch between the four-course lab set and a real curriculum
- * term. The term exists so the overload state is reachable at all: the lab set
- * totals 12 units against an 18-unit standard, so 'full' and 'over' could never
- * fire with it alone.
+ * The planner can switch between the lecture-deck lab set and a real curriculum
+ * term. The lab set has grown to seven subjects and now totals 22 units, so it
+ * crosses the 18-unit standard on its own; the term is still worth having
+ * because its codes, titles and units all come from the official sheet rather
+ * than the lecture deck.
  * ------------------------------------------------------------------------ */
 const { thirdYearFirstSem, catalogs, allCatalogCourses } = await import('../src/data/courses.ts');
 
-check('the lab set is the default catalog, so the page opens on four cards', catalogs[0].courses.length, 4);
 check('the default catalog is the lab set', catalogs[0].id, 'lab');
+check('the default catalog is the whole lab set', catalogs[0].courses.length, courses.length);
 check('third year first semester has the eight subjects on the sheet', thirdYearFirstSem.length, 8);
 check('third year first semester totals 24 units', thirdYearFirstSem.reduce((n, c) => n + c.units, 0), 24);
 check('that term crosses the 18-unit standard, so overload is reachable',
   schedule.loadStatus(thirdYearFirstSem.reduce((n, c) => n + c.units, 0), STANDARD_LOAD_UNITS).level, 'over');
-check('the lab set alone cannot reach the standard load',
-  schedule.loadStatus(courses.reduce((n, c) => n + c.units, 0), STANDARD_LOAD_UNITS).level, 'under');
+check('the lab set now crosses the standard load on its own too',
+  schedule.loadStatus(courses.reduce((n, c) => n + c.units, 0), STANDARD_LOAD_UNITS).level, 'over');
 
 const termIds = new Set(thirdYearFirstSem.map((c) => c.id));
 check('every term subject has a unique id', termIds.size, thirdYearFirstSem.length);
 check('catalog ids never collide', new Set(allCatalogCourses.map((c) => c.id)).size, allCatalogCourses.length);
-check('the term contains CPE363 and CPEPE361 from the lab set',
-  ['CPE363', 'CPEPE361'].every((code) => thirdYearFirstSem.some((c) => c.code === code)), true);
+/* Three codes appear in both sets -- CPE331, CPE361, CPE363 -- but each carries
+ * its own id, section and meeting time, so they stay distinct cards. */
+check('the term shares exactly three codes with the lab set',
+  courses.filter((c) => thirdYearFirstSem.some((t) => t.code === c.code)).map((c) => c.code).sort(),
+  ['CPE331', 'CPE361', 'CPE363']);
 
 // Two deliberate overlaps: CPE381/CPEPE361 on Wednesday, ES038/CPE335 on Thursday.
 const allTerm = new Set(termIds);
