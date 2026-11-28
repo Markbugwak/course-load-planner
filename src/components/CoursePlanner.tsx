@@ -2,12 +2,12 @@
 
 import { Children, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Course } from '@/data/courses';
-import { STANDARD_LOAD_UNITS } from '@/data/courses';
 import { clearLoad, restoreLoad, useStudyLoad } from '@/lib/enrollment';
 import { buildWeek, countClashes, findConflicts, listClashes, summarize } from '@/lib/schedule';
 import { matchesQuery } from '@/lib/search';
 import ConflictNotice from './ConflictNotice';
 import SearchField from './SearchField';
+import SiteFooter from './SiteFooter';
 import SiteHeader from './SiteHeader';
 import StudyLoadBar from './StudyLoadBar';
 import WeekSchedule from './WeekSchedule';
@@ -202,12 +202,9 @@ export default function CoursePlanner({ courses, children }: CoursePlannerProps)
         </section>
 
         <WeekSchedule week={week} count={load.count} />
-
-        <footer className="footer">
-          <span>Course Load Planner</span>
-          <span>Standard load: {STANDARD_LOAD_UNITS} units</span>
-        </footer>
       </div>
+
+      <SiteFooter />
 
       {cleared && (
         <div className="toast" role="status">

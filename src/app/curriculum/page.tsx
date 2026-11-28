@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import SiteFooter from '@/components/SiteFooter';
 import SiteHeader from '@/components/SiteHeader';
 import {
   CURRICULUM_COLLEGE,
@@ -191,13 +192,9 @@ export default function CurriculumPage() {
           are not published on it, so anywhere this planner shows them they remain illustrative.
         </p>
 
-        <footer className="footer">
-          <span>Course Load Planner</span>
-          <span>
-            {CURRICULUM_DEGREE} · AY {CURRICULUM_YEAR}
-          </span>
-        </footer>
       </div>
+
+      <SiteFooter />
     </main>
   );
 }
