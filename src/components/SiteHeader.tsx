@@ -56,24 +56,24 @@ export default function SiteHeader({ active }: SiteHeaderProps) {
           {sections.map((link) => {
             const current = active === link.section && !(link.section === 'planner' && weekInView);
             return (
-              <a
+              <Link
                 key={link.section}
                 href={link.href}
                 data-current={current || undefined}
                 aria-current={current ? 'page' : undefined}
               >
                 {link.label}
-              </a>
+              </Link>
             );
           })}
-          <a
+          <Link
             href={weekHref}
             className="nav-inpage"
             data-current={weekInView || undefined}
             aria-current={weekInView ? 'location' : undefined}
           >
             Your week
-          </a>
+          </Link>
         </nav>
       </div>
     </header>
