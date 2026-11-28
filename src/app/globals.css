@@ -1525,6 +1525,60 @@ ol {
   }
 }
 
+/* Small-screen resilience: let long labels wrap instead of widening the page. */
+@media (max-width: 760px) {
+  .course-name {
+    min-width: 0;
+  }
+
+  .course-title,
+  .course-meta dd,
+  .week-title,
+  .week-room {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .week-block {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+  }
+
+  .week-time {
+    white-space: normal;
+    text-align: right;
+  }
+}
+
+@media (max-width: 420px) {
+  .nav {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding-block: 8px;
+  }
+
+  .nav nav {
+    gap: var(--space-3);
+  }
+
+  .course-card {
+    padding-inline: 16px;
+  }
+
+  .course-meta div {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+
+  .load-actions {
+    flex-wrap: wrap;
+  }
+
+  .toast {
+    width: calc(100% - 24px);
+    justify-content: center;
+    padding-inline: 12px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

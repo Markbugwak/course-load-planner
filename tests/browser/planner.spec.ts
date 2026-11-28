@@ -121,3 +121,43 @@ test('study load changes are announced to assistive technology', async ({ page }
   await expect(announcement).toContainText('2 courses, 6 units.');
   await expect(announcement).toContainText('1 schedule clash detected.');
 });
+
+
+test('responsive layouts stay usable without horizontal page overflow', async ({ page }) => {
+  const viewports = [
+    { width: 320, height: 740, layout: 'agenda' },
+    { width: 375, height: 812, layout: 'agenda' },
+    { width: 768, height: 1024, layout: 'agenda' },
+    { width: 1024, height: 900, layout: 'agenda' },
+    { width: 1280, height: 900, layout: 'timeline' },
+  ] as const;
+
+  for (const viewport of viewports) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto('/courses');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+
+    await expect(page.getByRole('heading', { name: 'Available courses' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Enroll in course CPEPE361/ })).toBeVisible();
+
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      content: document.documentElement.scrollWidth,
+    }));
+    expect(
+      dimensions.content,
+      `Unexpected horizontal overflow at ${viewport.width}px viewport width`,
+    ).toBeLessThanOrEqual(dimensions.viewport);
+
+    await page.getByRole('button', { name: /Enroll in course CPEPE361/ }).click();
+    await expect(page.locator('.week-block')).toHaveCount(1);
+    if (viewport.layout === 'agenda') {
+      await expect(page.locator('.week-grid')).toHaveCSS('display', 'block');
+      await expect(page.locator('.week-block')).toHaveCSS('position', 'static');
+    } else {
+      await expect(page.locator('.week-grid')).toHaveCSS('display', 'grid');
+      await expect(page.locator('.week-block')).toHaveCSS('position', 'absolute');
+    }
+  }
+});
