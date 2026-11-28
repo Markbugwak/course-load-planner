@@ -1,7 +1,7 @@
 # Course Load Planner
 
 A course planner for CIT–U Computer Engineering students. Pick the courses you plan to take, watch
-the unit total against the standard 18-unit load, and see schedule clashes, both on the cards and
+the unit total against the standard 22-unit load, and see schedule clashes, both on the cards and
 in a weekly timetable, before they reach the enrolment form. The load is saved on the device, so a
 return visit resumes where you left off.
 
@@ -26,7 +26,7 @@ schedule features demonstrable. Confirm current offerings and the live timetable
 with the university before relying on a plan for enrolment.
 
 The planner catalog (`src/data/courses.ts`) is a sample load used to demonstrate
-clashes, 08:00 classes, and going over 18 units. Meeting times, rooms and
+clashes, 08:00 classes, and reaching the 22-unit standard. Meeting times, rooms and
 sections are illustrative. Codes and titles follow the official sheet where they
 exist:
 
@@ -66,20 +66,25 @@ or newer. `package.json` declares this in `engines`. Browser tests require Playw
 - **Official curriculum.** `/curriculum` lists all 69 subjects by year and
   semester with lecture and laboratory units, prerequisites and co-requisites,
   per-term totals, and the elective track options.
-- **Two course sets.** A *Term* selector switches between the four-course finals
-  lab set (the default, and what the exam asks the page to render) and the
-  official **3rd Year · 1st Semester** term — eight real subjects worth 24 units.
-  The term exists because the lab set totals 12 units against an 18-unit
-  standard, so the *full* and *over* load states were otherwise unreachable. Its
-  codes, titles and units come from the curriculum sheet and are cross-checked
-  against `src/data/curriculum.ts`; its meeting times and rooms are invented, and
-  include two deliberate overlaps so clash detection has something to find.
+- **Academic term selector.** A *Term* control lists real term names — *1st
+  Semester · AY 2026-2027*, *2nd Semester · AY 2026-2027*, *Summer · AY
+  2026-2027*, *3rd Year · 1st Semester · AY 2026-2027* — all driven by the single
+  `ACADEMIC_TERMS` list in `src/data/courses.ts`, so the selector can never drift
+  from the calendar. Two terms carry a schedule; the rest stay visible but
+  disabled and read "No sample schedule yet". The choice is saved beside the
+  load, so a return visit resumes on the same term. 1st Semester holds the sample
+  schedule (22 units, exactly the standard) and 3rd Year · 1st Semester holds
+  eight real subjects worth 24 units, which is what makes the *over* state
+  reachable. The latter's codes, titles and units come from the curriculum sheet
+  and are cross-checked against `src/data/curriculum.ts`; its meeting times and
+  rooms are invented, and include two deliberate overlaps so clash detection has
+  something to find.
 - **Course list.** Each card shows code, title, units, meeting days and time, room and section.
 - **Add and remove.** Each card toggles independently between **Add to plan** and **In your plan**
   with a secondary **Remove**. Units added to the plan show as a plain `+3 units` label. Buttons
   carry the course code in their accessible name ("Remove CPE363"), so a screen reader can tell
   identical visible labels apart.
-- **Study load bar.** Sticky summary of courses and units against the 18-unit standard, with a
+- **Study load bar.** Sticky summary of courses and units against the 22-unit standard, with a
   visible meter track and a sentence that states where you stand: units left, full standard load,
   or units over. Colour is never the only signal.
 - **Clash detection.** Selected courses that share a day and overlap in time are flagged in four
@@ -212,9 +217,9 @@ npm run smoke
 npm run test:e2e
 ```
 
-The GitHub Actions **Quality gate** also runs the production smoke and Playwright browser tests. `npm run check` runs 125 logic checks covering time formatting, overlap and back-to-back rules, clash listing, unit totals, load status (empty / under / full / over), week layout and lane assignment, search matching, the persisted store (hydration, idempotence, persistence on every change, undo merging, corrupt storage), the card-slotting invariant the planner relies on, every unit total on the official curriculum sheet, and agreement between the planner's third-year catalog and that sheet. `npm run smoke` adds 22 HTTP checks against a running production server, including that `prefers-reduced-motion` still disables all animation in the shipped stylesheet.
+The GitHub Actions **Quality gate** also runs the production smoke and Playwright browser tests. `npm run check` runs 137 logic checks covering time formatting, overlap and back-to-back rules, clash listing, unit totals, load status (empty / under / full / over), week layout and lane assignment, the shared minutes-to-percentage block positioning used by the splash, the hero preview and the week grid, search matching, the persisted store (hydration, idempotence, persistence on every change, undo merging, corrupt storage), the card-slotting invariant the planner relies on, every unit total on the official curriculum sheet, and agreement between the planner's third-year catalog and that sheet. `npm run smoke` adds 25 HTTP checks against a running production server, including that `prefers-reduced-motion` still disables all animation in the shipped stylesheet.
 
-Browser tests cover enrollment and dropping, clash detection, search, reload persistence, and clear/undo flows. There is no component test runner in the project and no lint configuration; `npm run typecheck` covers types.
+Browser tests cover enrollment and dropping, clash detection, search, reload persistence, and clear/undo flows. There is no component test runner in the project and no lint configuration — the project is on Next 16, which removed `next lint`, and no ESLint or Prettier dependency is declared; `npm run typecheck` covers types.
 
 ## Deployment
 
@@ -271,4 +276,6 @@ modified after unzipping on Windows, that is CRLF versus LF, not a content chang
 
 Course codes and units follow the sample set in the final Next.js lab deck. Section, room and
 meeting times are illustrative placeholders, not the real CIT–U offering, but they make the schedule
-features demonstrable. The standard load is set to 18 units in `src/data/courses.ts`.
+features demonstrable. The standard load is set to 22 units in `src/data/courses.ts`
+(`STANDARD_LOAD_UNITS`); every "x / 22 units" figure, the meter fill and the "units left" count
+derive from that one constant.

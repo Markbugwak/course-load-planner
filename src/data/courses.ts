@@ -18,10 +18,12 @@ export interface Course {
 }
 
 /**
- * A regular semester load at CIT–U is 18 units. Anything above that needs an
- * overload permit, which is why the planner treats 18 as the line to watch.
+ * The standard load the planner plans against is 22 units. That is the ceiling:
+ * a plan sits at or under it normally, and anything above 22 needs an overload
+ * permit. Every "x / 22 units" figure, the meter fill and the "units left"
+ * count derive from this one constant, so changing it here changes them all.
  */
-export const STANDARD_LOAD_UNITS = 18;
+export const STANDARD_LOAD_UNITS = 22;
 
 /**
  * Sample catalog for the planner. Codes and titles follow the official
@@ -103,7 +105,7 @@ export const courses: Course[] = [
  * unit column, not its hours column. Meeting times, rooms and
  * sections are not published on the curriculum sheet, so they are invented
  * here; they are chosen so the planner has something real to exercise, namely a
- * 24-unit term that crosses the 18-unit standard and two genuine overlaps:
+ * 24-unit term that crosses the 22-unit standard and two genuine overlaps:
  *
  *   CPE381  Wed 13:00-16:00  overlaps  CPEPE361  Mon/Wed 13:00-14:30
  *   ES038   Thu 08:00-11:00  overlaps  CPE335    Tue/Thu 09:30-11:00
@@ -178,32 +180,58 @@ export const thirdYearFirstSem: Course[] = [
 ];
 
 export interface Catalog {
-  id: string;
+  /** Matches one entry in `ACADEMIC_TERMS`. */
+  id: TermId;
+  /** The real term name, taken verbatim from `ACADEMIC_TERMS`. */
   label: string;
   /** Where the data came from, shown under the selector. */
   note: string;
+  /** Empty for a term the planner has no sample schedule for yet. */
   courses: Course[];
 }
 
+/** Shown next to a term that has no courses behind it. */
+export const NO_SCHEDULE_HINT = 'No sample schedule yet';
+
 /**
- * The planner shows one catalog at a time. The lecture-deck lab set is first
- * and is the default; the real curriculum term follows, for testing against a
- * load whose codes, titles and units all come from the official sheet.
+ * The one list of academic term names. Every label in the Term control comes
+ * from here, in this order, so the selector can never drift from the real
+ * calendar. Adding a term means adding a row here and giving it courses below.
  */
-export const catalogs: Catalog[] = [
-  {
-    id: 'lab',
-    label: 'Finals lab set',
-    note: 'The courses from the final lecture deck, plus three added later.',
+export const ACADEMIC_TERMS = [
+  { id: 'ay2026-1s', label: '1st Semester · AY 2026-2027' },
+  { id: 'ay2026-2s', label: '2nd Semester · AY 2026-2027' },
+  { id: 'ay2026-summer', label: 'Summer · AY 2026-2027' },
+  { id: 'ay2026-1s-3yr', label: '3rd Year · 1st Semester · AY 2026-2027' },
+] as const;
+
+export type TermId = (typeof ACADEMIC_TERMS)[number]['id'];
+
+/** Which term each course set belongs to. Anything absent has no schedule. */
+const SCHEDULES: Partial<Record<TermId, { note: string; courses: Course[] }>> = {
+  'ay2026-1s': {
+    note: 'Sample schedule for the current term, from the final lecture deck.',
     courses,
   },
-  {
-    id: '3-1',
-    label: '3rd Year · 1st Semester',
+  'ay2026-1s-3yr': {
     note: 'Official curriculum term. Meeting times and rooms are illustrative.',
     courses: thirdYearFirstSem,
   },
-];
+};
+
+/**
+ * The planner shows one term at a time. The list is built from `ACADEMIC_TERMS`
+ * so terms without a schedule still appear, disabled, instead of vanishing.
+ */
+export const catalogs: Catalog[] = ACADEMIC_TERMS.map((term) => {
+  const schedule = SCHEDULES[term.id];
+  return {
+    id: term.id,
+    label: term.label,
+    note: schedule ? schedule.note : NO_SCHEDULE_HINT,
+    courses: schedule ? schedule.courses : [],
+  };
+});
 
 /** Every course across every catalog, for the server page to render cards for. */
 export const allCatalogCourses: Course[] = catalogs.flatMap((catalog) => catalog.courses);

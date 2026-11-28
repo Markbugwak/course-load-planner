@@ -2,7 +2,7 @@
  * Brand mark for Course Load Planner.
  *
  * A maroon calendar with one gold enrolled block and a unit-load meter —
- * the same idea as the weekly timetable and the 18-unit bar. Colours are
+ * the same idea as the weekly timetable and the 22-unit bar. Colours are
  * the CIT–U tokens, not currentColor, so the mark reads on the maroon nav
  * band and on paper. Inline SVG (not an <img>) so it survives the GitHub
  * Pages basePath and stays crisp at 16px–48px.
@@ -68,7 +68,7 @@ export default function LogoMark({ className }: LogoMarkProps) {
       <path d="M19.2 58.2l4-5" fill="none" stroke="#e8b93b" strokeWidth="1.7" strokeLinecap="round" />
       <circle cx="19.2" cy="58.2" r="1.45" fill="#e8b93b" />
 
-      {/* 18-unit meter */}
+      {/* 22-unit meter */}
       <rect x="28.5" y="52.4" width="23.5" height="6.2" rx="3.1" fill="none" stroke="#fff" strokeWidth="1.5" />
       <rect x="30.2" y="53.6" width="5.8" height="3.8" rx="1.1" fill="#e8b93b" />
       <rect x="37.1" y="53.6" width="5.8" height="3.8" rx="1.1" fill="#e8b93b" />
