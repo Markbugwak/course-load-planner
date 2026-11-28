@@ -1,11 +1,21 @@
 import type { CSSProperties } from 'react';
-import { courseSwatch, formatDays, formatRange, formatTime, type Week } from '@/lib/schedule';
+import {
+  courseSwatch,
+  formatDays,
+  formatRange,
+  formatTime,
+  meetingsOf,
+  type Week,
+} from '@/lib/schedule';
 import { blockBox, trackPercent } from '@/lib/weekblocks';
 import { AlertIcon } from './Icons';
 
 export interface WeekScheduleProps {
   week: Week;
+  /** Courses in the plan, scheduled or not. */
   count: number;
+  /** Courses in the plan that have a published meeting time. */
+  scheduled: number;
   /** False until the saved load has been read, so the empty copy does not flash. */
   ready: boolean;
 }
@@ -14,7 +24,7 @@ export interface WeekScheduleProps {
  * One structure, two placements. On wide screens the grid sits under the course
  * list at full width; on smaller screens it is a horizontally scrollable
  * timetable with sticky day headers. Blocks are positioned from exact start/end
- * minutes.
+ * minutes, and the visible range comes from the plan itself.
  *
  * A block carries only two lines — the code, then "room - section". The block's
  * position and height already say when the class runs, so repeating the time
@@ -23,26 +33,36 @@ export interface WeekScheduleProps {
  * an `aria-describedby` popover so the same detail reaches a keyboard or screen
  * reader user on focus.
  */
-export default function WeekSchedule({ week, count, ready }: WeekScheduleProps) {
+export default function WeekSchedule({ week, count, scheduled, ready }: WeekScheduleProps) {
   const hours: number[] = [];
   for (let minute = week.start; minute <= week.end; minute += 60) hours.push(minute);
+
+  const emptyMessage =
+    count === 0
+      ? 'No classes yet. Add a course to see your week.'
+      : 'Times for these courses are still to be announced.';
 
   return (
     <section className="week" id="week" aria-labelledby="week-heading">
       <div className="section-head">
         <h2 id="week-heading">Your week</h2>
-        {count > 0 ? (
+        {scheduled > 0 ? (
           <p className="section-note">Overlapping classes sit side by side and are marked.</p>
         ) : null}
       </div>
 
-      {!ready ? null : count === 0 ? (
-        <p className="week-empty">No classes yet. Add a course to see your week.</p>
+      {!ready ? null : scheduled === 0 ? (
+        <p className="week-empty">{emptyMessage}</p>
       ) : (
         <div className="week-scroll">
           <div
             className="week-grid"
-            style={{ '--hours': (week.end - week.start) / 60 } as CSSProperties}
+            style={
+              {
+                '--hours': (week.end - week.start) / 60,
+                '--days': week.days.length,
+              } as CSSProperties
+            }
           >
             <div className="week-axis" aria-hidden="true">
               {hours.map((minute) => (
@@ -65,14 +85,13 @@ export default function WeekSchedule({ week, count, ready }: WeekScheduleProps) 
                 <h3 id={`day-${day}`}>{day}</h3>
 
                 <ol className="week-track">
-                  {items.map(({ course, lane, lanes, clash }) => {
+                  {items.map(({ course, meeting, lane, lanes, clash }) => {
                     const swatch = courseSwatch(course.code);
-                    const box = blockBox(course.meeting, week.start, week.end);
-                    const { room } = course.meeting;
+                    const box = blockBox(meeting, week.start, week.end);
                     const detail = [
                       `${course.code} ${course.title}`,
-                      `${formatDays(course.meeting.days)} ${formatRange(course.meeting.start, course.meeting.end)}`,
-                      `${room} - ${course.section}`,
+                      `${formatDays(meeting.days)} ${formatRange(meeting.start, meeting.end)}`,
+                      course.where,
                     ].join(', ');
                     return (
                       <li
@@ -100,10 +119,7 @@ export default function WeekSchedule({ week, count, ready }: WeekScheduleProps) 
                           <span className="week-code">{course.code}</span>
                           {clash && <span className="sr-only"> (clashes)</span>}
                         </span>
-                        <span className="week-where">
-                          <span className="week-room">{room}</span>
-                          <span className="week-section">{course.section}</span>
-                        </span>
+                        <span className="week-where">{course.where}</span>
                         {clash && (
                           <span className="week-clash-label" aria-hidden="true">
                             Clash

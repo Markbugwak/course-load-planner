@@ -1,7 +1,11 @@
 import Link from 'next/link';
 import LogoMark from './LogoMark';
-import { CURRICULUM_DEGREE, CURRICULUM_YEAR, allCurriculumCodes, curriculumUnits } from '@/data/curriculum';
-import { STANDARD_LOAD_UNITS } from '@/data/courses';
+import {
+  CURRICULUM_SOURCE_NOTE,
+  STANDARD_LOAD_UNITS,
+  allCurriculumCodes,
+  curriculumUnits,
+} from '@/data/curriculum';
 
 const links = [
   { href: '/courses', label: 'Planner' },
@@ -63,9 +67,9 @@ export default function SiteFooter() {
 
       <div className="shell footer-legal">
         <p>
-          Course codes and units are reproduced from the {CURRICULUM_DEGREE} curriculum, AY{' '}
-          {CURRICULUM_YEAR}. Meeting times, rooms and sections are not published on that sheet and
-          are illustrative here.
+          Course codes and units are reproduced from {CURRICULUM_SOURCE_NOTE}. Meeting times, rooms
+          and sections are not published on that sheet, so the planner shows them as placeholders
+          until official schedules are announced.
         </p>
         <p className="footer-built">Next.js 16 · React 19 · No UI framework</p>
       </div>

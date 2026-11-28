@@ -1,4 +1,4 @@
-import type { Meeting } from '@/data/courses';
+import type { Meeting } from '@/data/curriculum';
 
 /**
  * Minutes-to-percentage maths for every timetable in the app.
@@ -55,3 +55,9 @@ export function blockBox(meeting: Meeting, rangeStart: number, rangeEnd: number)
 export function minHeight(percent: number, floor: number): number {
   return Math.max(percent, floor);
 }
+
+/**
+ * Alias of `blockBox`, named for the shared helper set the spec calls for:
+ * `toMinutes`, `overlaps`, `getConflicts`, `getGridRange`, `blockPosition`.
+ */
+export const blockPosition = blockBox;

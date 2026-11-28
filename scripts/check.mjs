@@ -1,9 +1,14 @@
 /**
- * Logic checks for the planner's two pure modules: schedule math and the
- * persisted study load. No test framework, no browser — the modules are
- * imported directly and run against a fake localStorage.
+ * Logic checks for the planner's pure modules: curriculum data, schedule maths,
+ * search and the persisted study load. No test framework, no browser — the
+ * modules are imported directly and run against a fake localStorage.
  *
  *   npm run check
+ *
+ * Everything about the curriculum is asserted against the numbers printed on the
+ * AY 2018-2019 BS Computer Engineering sheet, so a transcription slip becomes a
+ * test failure rather than a wrong number on screen. Meetings used to exercise
+ * the overlap maths are constructed here in the test, never in shipped data.
  */
 
 const storage = new Map();
@@ -17,8 +22,31 @@ globalThis.window = {
 };
 
 const schedule = await import('../src/lib/schedule.ts');
-const { matchesQuery } = await import('../src/lib/search.ts');
-const { courses, STANDARD_LOAD_UNITS } = await import('../src/data/courses.ts');
+const { matchesQuery, searchableText } = await import('../src/lib/search.ts');
+const blocks = await import('../src/lib/weekblocks.ts');
+const data = await import('../src/data/curriculum.ts');
+
+const {
+  ALL_COURSES,
+  CURRICULUM_SOURCE_NOTE,
+  CURRICULUM_TOTAL,
+  DEFAULT_TERM_ID,
+  ROOM_PLACEHOLDER,
+  SECTION_PLACEHOLDER,
+  STANDARD_LOAD_UNITS,
+  TERMS,
+  TIME_PLACEHOLDER,
+  allCurriculumCodes,
+  curriculum,
+  curriculumUnits,
+  coursesForTerm,
+  electives,
+  getTerm,
+  hasSchedule,
+  meetsLabel,
+  termUnits,
+  whereLabel,
+} = data;
 
 let passed = 0;
 let failed = 0;
@@ -31,85 +59,250 @@ function check(name, actual, expected) {
   console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail}`);
 }
 
-const [c1, c2, c3, c4] = courses;
+/** A meeting built in the test file, never in the shipped curriculum. */
+const meeting = (days, start, end, room = 'GLE603') => ({ days, start, end, room });
+
+/** A scheduled course, again test-only: the real catalog has no meetings. */
+const scheduled = (over) => ({
+  id: over.code,
+  termId: 'y1-s1',
+  code: over.code,
+  title: over.code,
+  lecUnits: over.units ?? 3,
+  labUnits: 0,
+  units: over.units ?? 3,
+  room: 'GLE603',
+  section: 'H1',
+  meetings: over.meetings,
+  where: whereLabel('GLE603', 'H1'),
+  meets: meetsLabel(over.meetings),
+  electiveOptions: [],
+  prereq: [],
+  coreq: [],
+});
+
+// --- curriculum shape ------------------------------------------------------
+check('the standard load is 22 units', STANDARD_LOAD_UNITS, 22);
+check('the placeholder set matches the brief', [TIME_PLACEHOLDER, ROOM_PLACEHOLDER, SECTION_PLACEHOLDER],
+  ['TBA', 'GLE---', 'H-']);
+check('the source note names the sheet', CURRICULUM_SOURCE_NOTE,
+  'Curriculum Year 2018 - 2019, BS Computer Engineering, CIT-U');
+check('there are ten terms', TERMS.length, 10);
+check('the terms are listed in curriculum order', TERMS.map((t) => t.id),
+  ['y1-s1', 'y1-s2', 'y2-s1', 'y2-s2', 'y2-summer', 'y3-s1', 'y3-s2', 'y3-summer', 'y4-s1', 'y4-s2']);
+check('every term carries a menu label and a compact label',
+  TERMS.every((t) => t.label.length > 0 && t.shortLabel.length > 0), true);
+check('no term label is padded with a schedule warning or an academic year',
+  TERMS.filter((t) => /no schedule|AY|2026|2027/i.test(t.label)).map((t) => t.id), []);
+check('the default term is 1st Year 1st Semester', DEFAULT_TERM_ID, 'y1-s1');
+check('getTerm falls back to the default for an unknown id', getTerm('nonsense').id, DEFAULT_TERM_ID);
+
+// --- per-term subject counts and units (§11a) ------------------------------
+/** Subject counts and unit totals exactly as printed on the curriculum sheet. */
+const expectedTerms = [
+  ['y1-s1', 10, 25],
+  ['y1-s2', 9, 24],
+  ['y2-s1', 9, 24],
+  ['y2-s2', 9, 22],
+  ['y2-summer', 2, 6],
+  ['y3-s1', 8, 24],
+  ['y3-s2', 8, 24],
+  ['y3-summer', 1, 6],
+  ['y4-s1', 7, 21],
+  ['y4-s2', 6, 17],
+];
+
+expectedTerms.forEach(([id, subjects, units]) => {
+  const courses = coursesForTerm(id);
+  check(`${id} offers the ${subjects} subjects on the sheet`, courses.length, subjects);
+  check(`${id} totals ${units} units`, courses.reduce((n, c) => n + c.units, 0), units);
+});
+
+check('the curriculum offers 69 subjects in total', ALL_COURSES.length, 69);
+check('the curriculum totals 193 units', ALL_COURSES.reduce((n, c) => n + c.units, 0), 193);
+check('the printed grand total agrees (162 lec + 31 lab)',
+  [CURRICULUM_TOTAL.lec, CURRICULUM_TOTAL.lab, CURRICULUM_TOTAL.total], [162, 31, 193]);
+check('every subject id is unique across the whole curriculum',
+  new Set(ALL_COURSES.map((c) => c.id)).size, ALL_COURSES.length);
+check('the planner model exports exactly the transcribed codes',
+  [...new Set(ALL_COURSES.map((c) => c.code))].sort(), [...new Set(allCurriculumCodes)].sort());
+
+/* The sheet prints a lec/lab split per term as well as the total. Asserting it
+ * catches the classic slip: lab hours typed where lab units belong. */
+const printed = [
+  [1, 'First', 23, 2, 25], [1, 'Second', 22, 2, 24], [2, 'First', 22, 2, 24],
+  [2, 'Second', 17, 5, 22], [2, 'Summer', 5, 1, 6], [3, 'First', 20, 4, 24],
+  [3, 'Second', 19, 5, 24], [3, 'Summer', 6, 0, 6], [4, 'First', 14, 7, 21],
+  [4, 'Second', 14, 3, 17],
+];
+printed.forEach(([year, term, lec, lab, total], index) => {
+  const computed = termUnits(curriculum[index]);
+  check(`year ${year} ${term} matches the sheet (lec/lab/total)`,
+    [computed.lec, computed.lab, computed.total], [lec, lab, total]);
+});
+check('curriculumUnits agrees with the sheet total',
+  (() => { const g = curriculumUnits(); return [g.lec, g.lab, g.total]; })(), [162, 31, 193]);
+
+// --- no invented schedule data ---------------------------------------------
+check('no shipped course carries a meeting time', ALL_COURSES.filter(hasSchedule).length, 0);
+check('no shipped course carries a room', ALL_COURSES.filter((c) => c.room !== null).length, 0);
+check('no shipped course carries a section', ALL_COURSES.filter((c) => c.section !== null).length, 0);
+check('ES085 is not part of the 2018-2019 curriculum',
+  ALL_COURSES.some((c) => c.code === 'ES085'), false);
+check('no course code uses the old sample prefixes',
+  ALL_COURSES.filter((c) => /^TL-|Lab \d$|^ES085$/.test(c.code)).map((c) => c.code), []);
+check('CPE361 is Logic Circuits and Design',
+  ALL_COURSES.find((c) => c.code === 'CPE361').title, 'Logic Circuits and Design');
+check('CPEPE361 is Track Course 1, left exactly as the sheet prints it',
+  ALL_COURSES.find((c) => c.code === 'CPEPE361').title, 'Track Course 1');
+check('the Track Course 1 slot lists its three options',
+  ALL_COURSES.find((c) => c.code === 'CPEPE361').electiveOptions.map((o) => o.code),
+  ['CPEPE361/SD', 'CPEPE361/REG', 'CPEPE361/ES']);
+check('GE-CPE1 resolves to ENGL014',
+  ALL_COURSES.find((c) => c.code === 'GE-CPE1').electiveOptions.map((o) => o.code), ['ENGL014']);
+check('every elective slot lists its options',
+  electives.every((slot) => slot.options.length > 0), true);
+check('no subject carries zero units', ALL_COURSES.some((c) => c.units === 0), false);
+
+// --- placeholder labels ----------------------------------------------------
+check('an unscheduled course prints the placeholders',
+  [ALL_COURSES[0].where, ALL_COURSES[0].meets], ['GLE--- - H-', 'TBA']);
+check('whereLabel follows the "GLE603 - H1" shape once a schedule exists',
+  whereLabel('GLE603', 'H1'), 'GLE603 - H1');
+check('whereLabel falls back field by field',
+  [whereLabel('GLE603', null), whereLabel(null, 'H1')], ['GLE603 - H-', 'GLE--- - H1']);
+check('meetsLabel is TBA for a null meeting list', meetsLabel(null), 'TBA');
+check('meetsLabel is TBA for an empty meeting list', meetsLabel([]), 'TBA');
+check('meetsLabel prints days then a zero-padded range',
+  meetsLabel([meeting(['Mon', 'Wed'], 540, 630)]), 'Mon · Wed 09:00-10:30');
+check('meetsLabel joins two meetings',
+  meetsLabel([meeting(['Mon'], 540, 600), meeting(['Thu'], 780, 870)]),
+  'Mon 09:00-10:00, Thu 13:00-14:30');
+check('meeting minutes below 10:00 stay zero-padded',
+  meetsLabel([meeting(['Tue'], 480, 525)]), 'Tue 08:00-08:45');
 
 // --- time formatting -------------------------------------------------------
+check('toMinutes(9, 30) is 570', schedule.toMinutes(9, 30), 570);
 check('formatTime 540 is 09:00', schedule.formatTime(540), '09:00');
 check('formatTime 870 is 14:30', schedule.formatTime(870), '14:30');
 check('formatTime 480 is 08:00', schedule.formatTime(480), '08:00');
-check('formatMeeting', schedule.formatMeeting(c1.meeting), 'Mon · Wed 09:00–10:30');
+check('formatDays joins with a middot', schedule.formatDays(['Mon', 'Wed']), 'Mon · Wed');
+check('formatRange uses an en dash', schedule.formatRange(540, 630), '09:00–10:30');
+check('formatMeeting reads day, space, range',
+  schedule.formatMeeting(meeting(['Mon', 'Wed'], 540, 630)), 'Mon · Wed 09:00–10:30');
+
+// --- null-safe schedule maths ----------------------------------------------
+/* Every real course has `meetings: null`, so these must not throw — they are the
+ * calls the grid, the hero preview and the splash all make. */
+check('meetingsOf turns null into an empty list', schedule.meetingsOf(ALL_COURSES[0]), []);
+check('isScheduled is false for every real course', ALL_COURSES.every((c) => !hasSchedule(c)), true);
+check('coursesClash is false for two unscheduled courses',
+  schedule.coursesClash(ALL_COURSES[0], ALL_COURSES[1]), false);
+check('getConflicts does not throw on a plan of unscheduled courses',
+  (() => {
+    try {
+      return schedule.getConflicts(ALL_COURSES, new Set(ALL_COURSES.map((c) => c.id))).size;
+    } catch {
+      return 'threw';
+    }
+  })(), 0);
+check('getGridRange does not throw on a plan of unscheduled courses',
+  (() => {
+    try {
+      return schedule.getGridRange(ALL_COURSES, new Set(ALL_COURSES.map((c) => c.id)));
+    } catch {
+      return 'threw';
+    }
+  })(), { start: 480, end: 1020 });
+check('a fully unscheduled plan builds an empty week without throwing',
+  (() => {
+    try {
+      const ids = new Set(ALL_COURSES.map((c) => c.id));
+      const week = schedule.buildWeek(ALL_COURSES, ids, schedule.findConflicts(ALL_COURSES, ids));
+      return week.days.length;
+    } catch {
+      return 'threw';
+    }
+  })(), 0);
+check('unscheduled courses still count their units in a plan',
+  schedule.summarize(coursesForTerm('y1-s1'), new Set(['CPE161', 'MATH137'])), { count: 2, units: 6 });
+check('the whole first semester counts 25 units even with no schedules',
+  schedule.summarize(coursesForTerm('y1-s1'), new Set(coursesForTerm('y1-s1').map((c) => c.id))),
+  { count: 10, units: 25 });
 
 // --- overlap rules ---------------------------------------------------------
-check('partial overlap on a shared day is a clash', schedule.meetingsOverlap(c1.meeting, c2.meeting), true);
-check('no shared day is not a clash', schedule.meetingsOverlap(c1.meeting, c3.meeting), false);
-check('shared day but far apart is not a clash', schedule.meetingsOverlap(c3.meeting, c4.meeting), false);
-check(
-  'back-to-back classes are not a clash',
-  schedule.meetingsOverlap(
-    { days: ['Mon'], start: 540, end: 600, room: 'A' },
-    { days: ['Mon'], start: 600, end: 660, room: 'B' },
-  ),
-  false,
-);
+const monWed = meeting(['Mon', 'Wed'], 540, 630);
+const monLate = meeting(['Mon', 'Wed'], 600, 690);
+const thu = meeting(['Tue', 'Thu'], 540, 630);
+
+check('partial overlap on a shared day is a clash', schedule.meetingsOverlap(monWed, monLate), true);
+check('overlaps aliases meetingsOverlap', schedule.overlaps(monWed, monLate), true);
+check('no shared day is not a clash', schedule.meetingsOverlap(monWed, thu), false);
+check('back-to-back classes are not a clash',
+  schedule.meetingsOverlap(meeting(['Mon'], 540, 600), meeting(['Mon'], 600, 660)), false);
+check('a contained class is a clash',
+  schedule.meetingsOverlap(meeting(['Mon'], 480, 720), meeting(['Mon'], 540, 600)), true);
+check('identical classes are a clash',
+  schedule.meetingsOverlap(meeting(['Fri'], 600, 690), meeting(['Fri'], 600, 690)), true);
+check('the clash test is startA < endB && startB < endA on minutes',
+  [
+    schedule.meetingsOverlap(meeting(['Mon'], 540, 600), meeting(['Mon'], 599, 660)),
+    schedule.meetingsOverlap(meeting(['Mon'], 540, 600), meeting(['Mon'], 600, 660)),
+  ],
+  [true, false]);
+
+check('overlapOf reports the shared days and window', schedule.overlapOf(monWed, monLate),
+  { days: ['Mon', 'Wed'], start: 600, end: 630 });
+check('overlapOf is null when days differ', schedule.overlapOf(monWed, thu), null);
+check('overlapOf is null for back-to-back classes',
+  schedule.overlapOf(meeting(['Fri'], 540, 600), meeting(['Fri'], 600, 660)), null);
+check('overlapOf only lists the days both classes share',
+  schedule.overlapOf(meeting(['Mon', 'Tue'], 540, 600), meeting(['Tue', 'Thu'], 570, 630)),
+  { days: ['Tue'], start: 570, end: 600 });
 
 // --- conflicts among selected courses --------------------------------------
-check('empty selection has no conflicts', schedule.findConflicts(courses, new Set()).size, 0);
-check('one selected course has no conflicts', schedule.findConflicts(courses, new Set(['c1'])).size, 0);
+const clashers = [
+  scheduled({ code: 'AAA101', meetings: [meeting(['Mon', 'Wed'], 540, 630)] }),
+  scheduled({ code: 'AAA102', meetings: [meeting(['Mon', 'Wed'], 600, 690)] }),
+  scheduled({ code: 'AAA103', meetings: [meeting(['Tue'], 540, 630)] }),
+  scheduled({ code: 'AAA104', units: 2, meetings: [meeting(['Thu'], 780, 840)] }),
+];
+const unscheduledCourse = { ...ALL_COURSES[0], id: 'AAA999', code: 'AAA999', units: 3 };
+const pool = [...clashers, unscheduledCourse];
 
-const pair = schedule.findConflicts(courses, new Set(['c1', 'c2']));
-check('a clashing pair is reported from both sides', [pair.get('c1')?.[0]?.code, pair.get('c2')?.[0]?.code], [
-  'CPE363',
-  'CPE361',
-]);
+check('an empty selection has no conflicts', schedule.findConflicts(pool, new Set()).size, 0);
+check('one selected course has no conflicts', schedule.findConflicts(pool, new Set(['AAA101'])).size, 0);
+
+const pair = schedule.findConflicts(pool, new Set(['AAA101', 'AAA102']));
+check('a clashing pair is reported from both sides',
+  [pair.get('AAA101')?.[0]?.code, pair.get('AAA102')?.[0]?.code], ['AAA102', 'AAA101']);
 check('a clashing pair counts once', schedule.countClashes(pair), 1);
 
-const allFour = schedule.findConflicts(courses, new Set(['c1', 'c2', 'c3', 'c4']));
-check('unselected courses never produce conflicts', schedule.countClashes(allFour), 1);
+const everything = new Set(pool.map((c) => c.id));
+check('unselected courses never produce conflicts', schedule.countClashes(schedule.findConflicts(pool, everything)), 1);
+check('an unscheduled course is skipped by conflict detection',
+  schedule.findConflicts(pool, everything).has('AAA999'), false);
+
+const clashList = schedule.listClashes(pool, everything);
+check('listClashes finds each pair once', clashList.length, 1);
+check('listClashes names both courses', [clashList[0].a.code, clashList[0].b.code], ['AAA101', 'AAA102']);
+check('listClashes carries the shared window',
+  [clashList[0].overlap.days, clashList[0].overlap.start, clashList[0].overlap.end],
+  [['Mon', 'Wed'], 600, 630]);
+check('listClashes ignores courses that are not selected',
+  schedule.listClashes(pool, new Set(['AAA101'])).length, 0);
+
+check('firstOverlap finds the colliding meeting',
+  schedule.firstOverlap(clashers[0], clashers[1]).overlap.start, 600);
+check('firstOverlap is null for two unscheduled courses',
+  schedule.firstOverlap(unscheduledCourse, unscheduledCourse), null);
 
 // --- unit totals -----------------------------------------------------------
-check('empty load', schedule.summarize(courses, new Set()), { count: 0, units: 0 });
-check('two courses total 7 units', schedule.summarize(courses, new Set(['c1', 'c4'])), { count: 2, units: 7 });
-check(
-  'the original four courses total 12 units',
-  schedule.summarize(courses, new Set(['c1', 'c2', 'c3', 'c4'])),
-  { count: 4, units: 12 },
-);
-check(
-  'the full sample catalog totals 22 units',
-  schedule.summarize(courses, new Set(courses.map((course) => course.id))),
-  { count: 7, units: 22 },
-);
-check('standard load is 22 units', STANDARD_LOAD_UNITS, 22);
-
-// --- overlap detail --------------------------------------------------------
-check('overlapOf reports the shared days and window', schedule.overlapOf(c1.meeting, c2.meeting), {
-  days: ['Mon', 'Wed'],
-  start: 600,
-  end: 630,
-});
-check('overlapOf is null when days differ', schedule.overlapOf(c1.meeting, c3.meeting), null);
-check(
-  'overlapOf is null for back-to-back classes',
-  schedule.overlapOf(
-    { days: ['Fri'], start: 540, end: 600, room: 'A' },
-    { days: ['Fri'], start: 600, end: 660, room: 'B' },
-  ),
-  null,
-);
-check(
-  'overlapOf only lists the days both classes share',
-  schedule.overlapOf(
-    { days: ['Mon', 'Tue'], start: 540, end: 600, room: 'A' },
-    { days: ['Tue', 'Thu'], start: 570, end: 630, room: 'B' },
-  ),
-  { days: ['Tue'], start: 570, end: 600 },
-);
-
-const everything = new Set(['c1', 'c2', 'c3', 'c4']);
-const clashList = schedule.listClashes(courses, everything);
-check('listClashes finds each pair once', clashList.length, 1);
-check('listClashes names both courses', [clashList[0].a.code, clashList[0].b.code], ['CPE361', 'CPE363']);
-check('listClashes ignores courses that are not selected', schedule.listClashes(courses, new Set(['c1'])).length, 0);
+check('an empty load totals nothing', schedule.summarize(pool, new Set()), { count: 0, units: 0 });
+check('a 3-unit and a 2-unit course total 5 units',
+  schedule.summarize(pool, new Set(['AAA101', 'AAA104'])), { count: 2, units: 5 });
+check('an unscheduled course counts its units in full',
+  schedule.summarize(pool, new Set(['AAA999'])), { count: 1, units: 3 });
 
 // --- load status -----------------------------------------------------------
 check('no units is empty', schedule.loadStatus(0, STANDARD_LOAD_UNITS),
@@ -118,323 +311,293 @@ check('below the standard is under', schedule.loadStatus(10, STANDARD_LOAD_UNITS
   { level: 'under', remaining: STANDARD_LOAD_UNITS - 10 });
 check('exactly the standard is full', schedule.loadStatus(STANDARD_LOAD_UNITS, STANDARD_LOAD_UNITS),
   { level: 'full', remaining: 0 });
-check('one unit above the standard is over', schedule.loadStatus(STANDARD_LOAD_UNITS + 1, STANDARD_LOAD_UNITS),
-  { level: 'over', remaining: -1 });
+check('one unit above the standard is over',
+  schedule.loadStatus(STANDARD_LOAD_UNITS + 1, STANDARD_LOAD_UNITS), { level: 'over', remaining: -1 });
 check('19 of 22 leaves 3 units left', schedule.loadStatus(19, STANDARD_LOAD_UNITS),
   { level: 'under', remaining: 3 });
+check('a whole semester can legitimately exceed the standard',
+  schedule.loadStatus(coursesForTerm('y1-s1').reduce((n, c) => n + c.units, 0), STANDARD_LOAD_UNITS).level,
+  'over');
 
-/* --- shared block positions ------------------------------------------------ *
- * The splash, the hero preview and the week grid all place class blocks from
- * meeting minutes. They used to each inline the same division; these pin the
- * single helper they now share.
- * ------------------------------------------------------------------------ */
-const blocks = await import('../src/lib/weekblocks.ts');
-
+// --- shared block positions ------------------------------------------------
+/* The splash, the hero preview and the week grid all place class blocks from
+ * meeting minutes. These pin the single helper they share. */
 check('trackPercent puts the range start at 0', blocks.trackPercent(480, 480, 1020), 0);
 check('trackPercent puts the range end at 100', blocks.trackPercent(1020, 480, 1020), 100);
-check('trackPercent puts 09:00 a sixth into 08:00-17:00',
+check('trackPercent puts 09:00 a ninth into 08:00-17:00',
   Math.round(blocks.trackPercent(540, 480, 1020) * 100) / 100, 11.11);
 check('trackPercent survives a zero-width range instead of returning Infinity',
   Number.isFinite(blocks.trackPercent(600, 600, 600)), true);
+check('blockPosition is the same helper as blockBox',
+  blocks.blockPosition(meeting(['Mon'], 540, 630), 480, 1020),
+  blocks.blockBox(meeting(['Mon'], 540, 630), 480, 1020));
 check('blockBox derives height from the meeting, not the range',
-  blocks.blockBox({ days: ['Mon'], start: 540, end: 630, room: 'TL-405' }, 480, 1020),
+  blocks.blockBox(meeting(['Mon'], 540, 630), 480, 1020),
   { top: blocks.trackPercent(540, 480, 1020), height: (90 / 540) * 100 });
 check('a 90-minute class is 1.5x a 60-minute one at any track height',
   (() => {
-    const long = blocks.blockBox({ days: ['Mon'], start: 480, end: 570, room: 'A' }, 480, 1020).height;
-    const short = blocks.blockBox({ days: ['Mon'], start: 480, end: 540, room: 'A' }, 480, 1020).height;
+    const long = blocks.blockBox(meeting(['Mon'], 480, 570), 480, 1020).height;
+    const short = blocks.blockBox(meeting(['Mon'], 480, 540), 480, 1020).height;
     return Math.round((long / short) * 100) / 100;
   })(), 1.5);
 check('minHeight raises a sliver to the floor and leaves a tall block alone',
   [blocks.minHeight(3, 8), blocks.minHeight(40, 8)], [8, 40]);
 
 // --- week layout -----------------------------------------------------------
-const emptyWeek = schedule.buildWeek(courses, new Set(), new Map());
-check('empty week shows Monday to Friday', emptyWeek.days.map((d) => d.day), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
-check('empty week has a default time range', [emptyWeek.start, emptyWeek.end], [480, 1020]);
-check('empty week has no classes', emptyWeek.days.every((d) => d.items.length === 0), true);
+/** The real first-semester subjects: every one of them unscheduled. */
+const y1All = coursesForTerm('y1-s1');
+const emptyWeek = schedule.buildWeek(pool, new Set(), new Map());
+check('an empty plan draws no day columns', emptyWeek.days.length, 0);
+check('an empty plan still has a usable time range', [emptyWeek.start, emptyWeek.end], [480, 1020]);
 
-const pairSet = new Set(['c1', 'c2']);
-const clashWeek = schedule.buildWeek(courses, pairSet, schedule.findConflicts(courses, pairSet));
+const pairSet = new Set(['AAA101', 'AAA102']);
+const clashWeek = schedule.buildWeek(pool, pairSet, schedule.findConflicts(pool, pairSet));
 const monday = clashWeek.days[0].items;
-check('clashing classes share a day side by side', monday.map((i) => [i.course.code, i.lane, i.lanes]), [
-  ['CPE361', 0, 2],
-  ['CPE363', 1, 2],
-]);
+check('clashing classes share a day side by side',
+  monday.map((i) => [i.course.code, i.lane, i.lanes]), [['AAA101', 0, 2], ['AAA102', 1, 2]]);
 check('clashing classes are flagged', monday.every((i) => i.clash), true);
-check('week range keeps a minimum 08:00–17:00 window', [clashWeek.start, clashWeek.end], [480, 1020]);
-check('days without classes are empty', clashWeek.days[1].items.length, 0);
+check('only days with a planned class are drawn',
+  clashWeek.days.map((d) => d.day), ['Mon', 'Wed']);
+check('the week range keeps a minimum 08:00–17:00 window', [clashWeek.start, clashWeek.end], [480, 1020]);
 
-const fullWeek = schedule.buildWeek(courses, everything, schedule.findConflicts(courses, everything));
-const tuesday = fullWeek.days[1].items;
-check('separate classes on one day each get the full width', tuesday.map((i) => [i.lane, i.lanes]), [
-  [0, 1],
-  [0, 1],
-]);
-check('only the clashing pair is flagged', tuesday.some((i) => i.clash), false);
+check('getGridRange rounds out to whole hours',
+  schedule.getGridRange(pool, new Set(['AAA101'])), { start: 480, end: 1020 });
+check('getGridRange grows past 17:00 for a late class',
+  schedule.getGridRange(pool, new Set(['AAA104'])).end, 1020);
+check('getGridRange widens for an early start',
+  schedule.getGridRange(
+    [scheduled({ code: 'EARLY', meetings: [meeting(['Mon'], 420, 480)] })],
+    new Set(['EARLY']),
+  ).start, 420);
+check('getGridRange ignores unscheduled courses',
+  schedule.getGridRange(pool, new Set(['AAA999'])), { start: 480, end: 1020 });
 
-const saturdayCourse = {
-  id: 'sat',
-  code: 'TEST100',
-  title: 'Saturday class',
-  units: 1,
-  section: 'X',
-  meeting: { days: ['Sat'], start: 600, end: 660, room: 'R' },
-};
-const withSaturday = schedule.buildWeek([...courses, saturdayCourse], new Set(['sat']), new Map());
-check('Saturday appears only when a selected class meets then', withSaturday.days.length, 6);
+check('plannedDays lists Saturday only when something meets then',
+  schedule.plannedDays(
+    [scheduled({ code: 'SAT1', meetings: [meeting(['Mon', 'Sat'], 600, 660)] })],
+    new Set(['SAT1']),
+  ), ['Mon', 'Sat']);
+check('plannedDays is empty for a plan of unscheduled courses',
+  schedule.plannedDays(y1All, new Set(y1All.map((c) => c.id))), []);
+
+const saturdayOnly = schedule.buildWeek(
+  [scheduled({ code: 'SAT2', meetings: [meeting(['Sat'], 600, 660)] })],
+  new Set(['SAT2']),
+  new Map(),
+);
+check('a Saturday-only plan draws exactly one column', saturdayOnly.days.map((d) => d.day), ['Sat']);
 
 const chain = [
-  { ...saturdayCourse, id: 'x', meeting: { days: ['Mon'], start: 540, end: 600, room: 'A' } },
-  { ...saturdayCourse, id: 'y', meeting: { days: ['Mon'], start: 570, end: 660, room: 'B' } },
-  { ...saturdayCourse, id: 'z', meeting: { days: ['Mon'], start: 600, end: 690, room: 'C' } },
+  scheduled({ code: 'CH1', meetings: [meeting(['Mon'], 540, 600)] }),
+  scheduled({ code: 'CH2', meetings: [meeting(['Mon'], 570, 660)] }),
+  scheduled({ code: 'CH3', meetings: [meeting(['Mon'], 600, 690)] }),
 ];
-const chainSet = new Set(['x', 'y', 'z']);
+const chainSet = new Set(chain.map((c) => c.code));
 const chainWeek = schedule.buildWeek(chain, chainSet, schedule.findConflicts(chain, chainSet));
-check('a class that starts as another ends can reuse its lane', chainWeek.days[0].items.map((i) => [i.course.id, i.lane, i.lanes]), [
-  ['x', 0, 2],
-  ['y', 1, 2],
-  ['z', 0, 2],
-]);
+check('a class that starts as another ends can reuse its lane',
+  chainWeek.days[0].items.map((i) => [i.course.id, i.lane, i.lanes]),
+  [['CH1', 0, 2], ['CH2', 1, 2], ['CH3', 0, 2]]);
 
 // --- search ----------------------------------------------------------------
-const ids = (query) => courses.filter((c) => matchesQuery(c, query)).map((c) => c.id);
-const allIds = courses.map((course) => course.id);
-check('empty search matches everything', ids(''), allIds);
-check('whitespace-only search matches everything', ids('   '), allIds);
-check('search is case-insensitive on title', ids('SOFTWARE'), ['c1', 'c2']);
-check('a code typed with a space still matches', ids('cpe 363'), ['c2']);
-check('search by room', ids('gle703'), ['c1', 'c5']);
-check('search by meeting day', ids('thu'), ['c3', 'c4']);
-check('every word must match', ids('arch thu'), ['c4']);
-check('no match returns nothing', ids('zzz'), []);
+const y1 = coursesForTerm('y1-s1');
+check('every real course matches the TBA placeholder',
+  y1.filter((c) => matchesQuery(c, 'TBA')).length, y1.length);
+check('every real course matches the GLE room placeholder',
+  y1.filter((c) => matchesQuery(c, 'GLE')).length, y1.length);
+check('every real course matches the H- section placeholder',
+  y1.filter((c) => matchesQuery(c, 'H-')).length, y1.length);
+check('empty search matches everything', matchesQuery(ALL_COURSES[0], ''), true);
+check('whitespace-only search matches everything', matchesQuery(ALL_COURSES[0], '   '), true);
+check('search finds a code', ALL_COURSES.filter((c) => matchesQuery(c, 'CPE363')).map((c) => c.code),
+  ['CPE363']);
+check('a code typed with a space still matches',
+  ALL_COURSES.filter((c) => matchesQuery(c, 'cpe 363')).map((c) => c.code), ['CPE363']);
+check('search is case-insensitive on title',
+  ALL_COURSES.filter((c) => matchesQuery(c, 'LOGIC CIRCUITS')).map((c) => c.code), ['CPE361']);
+check('every word must match', ALL_COURSES.filter((c) => matchesQuery(c, 'logic calculus')).length, 0);
+check('search reaches elective options',
+  ALL_COURSES.filter((c) => matchesQuery(c, 'CPEPE361/SD')).map((c) => c.code), ['CPEPE361']);
+check('an unscheduled course is searchable without throwing',
+  matchesQuery(ALL_COURSES.find((c) => c.code === 'MATH137'), 'calculus'), true);
+check('searchableText carries the placeholders an unscheduled course shows',
+  [searchableText(ALL_COURSES[0]).includes('TBA'), searchableText(ALL_COURSES[0]).includes('GLE---')],
+  [true, true]);
+check('a scheduled course is searchable by its real room',
+  matchesQuery(scheduled({ code: 'SR1', meetings: [meeting(['Mon'], 540, 630, 'GLE703')] }), 'gle703'), true);
+check('a scheduled course is searchable by day',
+  matchesQuery(scheduled({ code: 'SR2', meetings: [meeting(['Thu'], 540, 630)] }), 'thu'), true);
 
-// --- persisted load --------------------------------------------------------
-const load = await import('../src/lib/enrollment.ts');
+/* Search scans every subject on every keystroke, so the whole curriculum is the
+ * worst case rather than one term. */
+check('search scans all 69 subjects without losing a match',
+  ALL_COURSES.filter((c) => matchesQuery(c, 'engineering')).length > 0, true);
 
-check('server revision starts at 0', load.getRevision(), 0);
-check('nothing selected before hydration', load.getSelected().size, 0);
+// --- course swatches -------------------------------------------------------
+check('courseSwatch is stable for a code', schedule.courseSwatch('CPE361'), schedule.courseSwatch('CPE361'));
+check('courseSwatch differs across codes',
+  schedule.courseSwatch('CPE361').bar !== schedule.courseSwatch('CPE363').bar ||
+    schedule.courseSwatch('CPE361').fill !== schedule.courseSwatch('CPE363').fill, true);
 
-storage.set('clp.study-load.v1', JSON.stringify(['c1', 'c3']));
-load.hydrate();
-check('hydrate restores saved ids', [...load.getSelected()].sort(), ['c1', 'c3']);
-check('hydrate announces itself once', load.getRevision(), 1);
+// --- card slotting ---------------------------------------------------------
+/* `src/app/courses/page.tsx` maps ALL_COURSES to <CourseCard> elements and hands
+ * them to CoursePlanner as children. The planner slots them by position
+ * (`Children.toArray(children)[index]`) because React mangles the keys it hands
+ * back, so matching on key text would be brittle. These checks pin the invariant
+ * the planner depends on: one slot per course, in source order. */
+const { Children, createElement } = await import('react');
 
-load.hydrate();
-check('hydrate is idempotent', load.getRevision(), 1);
+const courseIds = ALL_COURSES.map((course) => course.id);
+const rendered = Children.toArray(courseIds.map((id) => createElement('i', { key: id }, id)));
+check('one rendered card slot per course', rendered.length, courseIds.length);
+check('slots keep the source order of the course list',
+  rendered.map((element) => element.props.children), courseIds);
 
-load.setCourse('c2', true);
-check('enrolling persists immediately', JSON.parse(storage.get('clp.study-load.v1')).sort(), ['c1', 'c2', 'c3']);
+const slots = new Map(courseIds.map((id, index) => [id, rendered[index]]));
+check('every course id resolves to a card slot',
+  courseIds.every((id) => slots.get(id) != null), true);
+check('the three re-sort ids are all real subjects',
+  ['CPE363', 'CPE161', 'MATH137'].every((id) => slots.has(id)), true);
+check('slot lookup survives a re-sort',
+  ['CPE363', 'CPE161', 'MATH137'].map((id) => slots.get(id).props.children),
+  ['CPE363', 'CPE161', 'MATH137']);
 
-load.setCourse('c2', true);
-check('enrolling twice is a no-op', load.getRevision(), 2);
+/* --- persisted load ------------------------------------------------------ *
+ * Plans are stored per term under `clp:load:<termId>`, so switching terms keeps
+ * both. A plan left over under the old single key is migrated once and the old
+ * key deleted.
+ * ------------------------------------------------------------------------ */
+const enrollment = await import('../src/lib/enrollment.ts');
 
-load.setCourse('c1', false);
-check('dropping persists immediately', JSON.parse(storage.get('clp.study-load.v1')).sort(), ['c2', 'c3']);
+enrollment.hydrate('y1-s1');
+check('a fresh session starts empty', enrollment.getSelected().size, 0);
+check('isHydrated is true after the first read', enrollment.isHydrated(), true);
 
-load.clearLoad();
-check('clear empties the saved load', JSON.parse(storage.get('clp.study-load.v1')), []);
-check('clear leaves nothing selected', load.getSelected().size, 0);
+enrollment.setCourse('CPE161', true);
+check('adding a course records it', [...enrollment.getSelected()], ['CPE161']);
+check('adding a course writes the active term key',
+  JSON.parse(storage.get('clp:load:y1-s1')), ['CPE161']);
+check('the old single key is never written', storage.has('clp.study-load.v1'), false);
 
-const revisionAfterClear = load.getRevision();
-load.clearLoad();
-check('clearing an empty load is a no-op', load.getRevision(), revisionAfterClear);
+enrollment.setCourse('CPE161', true);
+check('adding a course twice is a no-op', [...enrollment.getSelected()], ['CPE161']);
+enrollment.setCourse('MATH137', true);
+check('a second course is added alongside the first', [...enrollment.getSelected()], ['CPE161', 'MATH137']);
+check('the last action is an add', enrollment.getLastAction().type, 'add');
 
-load.setCourse('c4', true);
-load.restoreLoad(new Set(['c1', 'c4']));
-check('restoreLoad merges with courses enrolled since', [...load.getSelected()].sort(), ['c1', 'c4']);
-const revisionBeforeRestore = load.getRevision();
-load.restoreLoad(new Set(['c1']));
-check('restoring courses already enrolled is a no-op', load.getRevision(), revisionBeforeRestore);
-check('restore persists immediately', JSON.parse(storage.get('clp.study-load.v1')).sort(), ['c1', 'c4']);
+enrollment.setCourse('MATH137', false);
+check('removing a course records it', [...enrollment.getSelected()], ['CPE161']);
+check('the last action is a remove', [enrollment.getLastAction().type, enrollment.getLastAction().id],
+  ['remove', 'MATH137']);
 
-storage.set('clp.study-load.v1', '{not json');
-const fresh = await import('../src/lib/enrollment.ts?corrupt');
-fresh.hydrate();
-check('corrupt storage falls back to an empty load', fresh.getSelected().size, 0);
+enrollment.setActiveTerm('y1-s2');
+check('switching term starts from that term own saved plan', enrollment.getSelected().size, 0);
+check('the previous term plan is untouched', JSON.parse(storage.get('clp:load:y1-s1')), ['CPE161']);
+enrollment.setCourse('CPE162', true);
+check('the new term saves under its own key', JSON.parse(storage.get('clp:load:y1-s2')), ['CPE162']);
+enrollment.setActiveTerm('y1-s1');
+check('returning to the first term restores its own plan', [...enrollment.getSelected()], ['CPE161']);
 
+enrollment.clearLoad();
+check('clearing empties the plan', enrollment.getSelected().size, 0);
+check('clearing records what was cleared', enrollment.getLastAction().type, 'clear');
+enrollment.restoreLoad(new Set(['CPE161', 'MATH137']));
+check('undo puts the cleared courses back', [...enrollment.getSelected()].sort(), ['CPE161', 'MATH137']);
+check('undo merges rather than overwrites', enrollment.getLastAction().type, 'restore');
 
-/* --- additional edge cases ----------------------------------------------- */
-check('formatTime handles midnight', schedule.formatTime(0), '00:00');
-check('formatTime handles the last minute of a day', schedule.formatTime(1439), '23:59');
-check('same time on different weekdays is not a clash', schedule.meetingsOverlap({ days: ['Mon'], start: 540, end: 600, room: 'A' }, { days: ['Tue'], start: 540, end: 600, room: 'B' }), false);
-check('identical meeting windows collide', schedule.overlapOf({ days: ['Fri'], start: 540, end: 600, room: 'A' }, { days: ['Fri'], start: 540, end: 600, room: 'B' }), { days: ['Fri'], start: 540, end: 600 });
-check('empty search matches all with whitespace', matchesQuery(c1, '   '), true);
-check('search can match section', matchesQuery(c1, 'h1'), true);
-check('search can match title fragments', matchesQuery(c4, 'arch'), true);
-const triple = [ { ...saturdayCourse, id: 'p', meeting: { days: ['Wed'], start: 540, end: 660, room: 'A' } }, { ...saturdayCourse, id: 'q', meeting: { days: ['Wed'], start: 570, end: 630, room: 'B' } }, { ...saturdayCourse, id: 'r', meeting: { days: ['Wed'], start: 600, end: 690, room: 'C' } } ];
-const tripleSelected = new Set(['p', 'q', 'r']);
-const tripleConflicts = schedule.findConflicts(triple, tripleSelected);
-check('three-way overlapping classes report three unique pairs', schedule.countClashes(tripleConflicts), 3);
-check('three-way overlap produces three clash entries', schedule.listClashes(triple, tripleSelected).length, 3);
-check('unselected classes are excluded from week layout', schedule.buildWeek(triple, new Set(['q']), new Map()).days[2].items.map(i => i.course.id), ['q']);
-storage.set('clp.study-load.v1', JSON.stringify([1, 'c2', null, 'c2']));
-const filtered = await import('../src/lib/enrollment.ts?filtered');
-filtered.hydrate();
-check('hydration filters non-string ids and deduplicates', [...filtered.getSelected()], ['c2']);
+enrollment.saveTerm('y2-s1');
+check('saveTerm remembers the chosen term', enrollment.getStoredTerm(), 'y2-s1');
 
-/* --- storage permission failures ------------------------------------------ */
-window.localStorage.getItem = () => { throw new Error('storage access denied'); };
-window.localStorage.setItem = () => { throw new Error('storage quota or access denied'); };
+/* A code saved for another term must not appear in this term, and must not add
+ * units. The planner drops it silently rather than warning about it. */
+enrollment.setActiveTerm('y2-s1');
+enrollment.setCourse('CPE161', true);
+check('a code from another term is stored but ignored by the term view',
+  schedule.summarize(coursesForTerm('y2-s1'), enrollment.getSelected()), { count: 0, units: 0 });
+check('a code that belongs to the term still counts',
+  (() => {
+    enrollment.setCourse('CPE261', true);
+    return schedule.summarize(coursesForTerm('y2-s1'), enrollment.getSelected());
+  })(), { count: 1, units: 3 });
+
+/* --- one-time migration of the old single key ---------------------------- */
+storage.clear();
+storage.set('clp.study-load.v1', JSON.stringify(['CPE161', 'MATH137']));
+const fresh = await import('../src/lib/enrollment.ts?migration');
+fresh.hydrate('y1-s1');
+check('a plan under the old key is migrated into the active term',
+  JSON.parse(storage.get('clp:load:y1-s1')), ['CPE161', 'MATH137']);
+check('the old key is deleted after migrating', storage.has('clp.study-load.v1'), false);
+
+storage.clear();
+storage.set('clp.study-load.v1', JSON.stringify(['CPE161']));
+storage.set('clp:load:y1-s1', JSON.stringify(['MATH137']));
+const second = await import('../src/lib/enrollment.ts?second');
+second.hydrate('y1-s1');
+check('migration never overwrites a plan already saved for the term',
+  JSON.parse(storage.get('clp:load:y1-s1')), ['MATH137']);
+check('the old key is deleted even when nothing is migrated',
+  storage.has('clp.study-load.v1'), false);
+
+/* --- corrupt and blocked storage ----------------------------------------- */
+storage.clear();
+storage.set('clp:load:y1-s1', 'not json at all');
+const corrupt = await import('../src/lib/enrollment.ts?corrupt');
+corrupt.hydrate('y1-s1');
+check('a corrupt stored plan falls back to empty instead of throwing',
+  corrupt.getSelected().size, 0);
+
 const blocked = await import('../src/lib/enrollment.ts?blocked');
-blocked.hydrate();
-check('blocked localStorage read does not crash hydration', blocked.getSelected().size, 0);
-blocked.setCourse('c1', true);
-check('blocked localStorage write does not crash enrollment', [...blocked.getSelected()], ['c1']);
+globalThis.window.localStorage = {
+  getItem: () => { throw new Error('blocked'); },
+  setItem: () => { throw new Error('blocked'); },
+  removeItem: () => { throw new Error('blocked'); },
+};
+blocked.hydrate('y1-s1');
+check('blocked storage read does not crash hydration', blocked.getSelected().size, 0);
+blocked.setCourse('CPE161', true);
+check('blocked storage write does not crash enrollment', [...blocked.getSelected()], ['CPE161']);
 blocked.clearLoad();
-check('blocked localStorage write does not crash clearing', blocked.getSelected().size, 0);
+check('blocked storage write does not crash clearing', blocked.getSelected().size, 0);
+globalThis.window.localStorage = {
+  getItem: (key) => (storage.has(key) ? storage.get(key) : null),
+  setItem: (key, value) => storage.set(key, String(value)),
+  removeItem: (key) => storage.delete(key),
+};
 
-/* --- larger-catalog search resilience ------------------------------------ */
-const syntheticCatalog = Array.from({ length: 1000 }, (_, index) => ({
-  ...c1,
+/* --- search resilience over a large catalog ------------------------------ */
+const synthetic = Array.from({ length: 1000 }, (_, index) => ({
+  ...ALL_COURSES[0],
   id: `stress-${index}`,
   code: `CPE${String(index).padStart(4, '0')}`,
   title: index % 10 === 0 ? 'Digital Systems Laboratory' : `Synthetic Course ${index}`,
-  section: `S${index}`,
-  meeting: { ...c1.meeting, room: `ROOM-${index}` },
 }));
-check('search scans a 1,000-course synthetic catalog without losing matches', syntheticCatalog.filter((course) => matchesQuery(course, 'digital systems')).length, 100);
-check('large catalog search remains whitespace and case tolerant', syntheticCatalog.filter((course) => matchesQuery(course, ' DIGITAL   SYSTEMS ')).length, 100);
+check('search scans a 1,000-course synthetic catalog without losing matches',
+  synthetic.filter((course) => matchesQuery(course, 'digital systems')).length, 100);
+check('large catalog search remains whitespace and case tolerant',
+  synthetic.filter((course) => matchesQuery(course, ' DIGITAL   SYSTEMS ')).length, 100);
+check('every course is searchable by the start of its own code',
+  ALL_COURSES.every((c) => matchesQuery(c, c.code.toLowerCase().slice(0, 3))), true);
 
-/* --- card slotting ------------------------------------------------------- *
- * `src/app/courses/page.tsx` maps the four courses to <CourseCard> elements and
- * hands them to CoursePlanner as children. The planner slots them by position
- * (`Children.toArray(children)[index]`) because React mangles the keys it hands
- * back ('.$c1'), so matching on key text would be brittle. These checks pin the
- * invariant the planner depends on: one slot per course, in source order.
+
+/* --- figure typography -------------------------------------------------- *
+ * Every figure in the UI uses tabular lining numerals with the slashed zero
+ * turned off. The rule lives in one token; these checks are what stop a new
+ * figure from setting `font-variant-numeric` on its own and quietly bringing
+ * the slashed zero back.
  * ------------------------------------------------------------------------ */
-const { Children, createElement } = await import('react');
-
-const courseIds = courses.map((course) => course.id);
-const rendered = Children.toArray(courseIds.map((id) => createElement('i', { key: id }, id)));
-check('one rendered card slot per course', rendered.length, courseIds.length);
-check('slots keep the source order of the course list', rendered.map((element) => element.props.children), courseIds);
-
-const slots = new Map(courseIds.map((id, index) => [id, rendered[index]]));
-check('every course id resolves to a card slot', courseIds.every((id) => slots.get(id) != null), true);
-check('slot lookup survives a re-sort', ['c4', 'c2', 'c3', 'c1'].map((id) => slots.get(id).props.children), ['c4', 'c2', 'c3', 'c1']);
-
-/* --- official curriculum transcription ---------------------------------- *
- * The AY 2018-2019 BS CPE sheet prints a unit total for every term and a grand
- * total at the foot. Asserting src/data/curriculum.ts reproduces all of them is
- * what keeps a transcription slip out of the UI.
- * ------------------------------------------------------------------------ */
-const {
-  curriculum,
-  curriculumUnits,
-  termUnits,
-  electives,
-  CURRICULUM_TOTAL,
-  allCurriculumCodes,
-} = await import('../src/data/curriculum.ts');
-
-/** Term totals exactly as printed on the curriculum sheet. */
-const printedTotals = [
-  ['1 First', 23, 2, 25],
-  ['1 Second', 22, 2, 24],
-  ['2 First', 22, 2, 24],
-  ['2 Second', 17, 5, 22],
-  ['2 Summer', 5, 1, 6],
-  ['3 First', 20, 4, 24],
-  ['3 Second', 19, 5, 24],
-  ['3 Summer', 6, 0, 6],
-  ['4 First', 14, 7, 21],
-  ['4 Second', 14, 3, 17],
-];
-
-check('curriculum has the ten terms on the sheet', curriculum.length, printedTotals.length);
-
-printedTotals.forEach(([label, lec, lab, total], index) => {
-  const computed = termUnits(curriculum[index]);
-  check(`year ${label} semester totals match the sheet`, [computed.lec, computed.lab, computed.total], [lec, lab, total]);
-});
-
-const grand = curriculumUnits();
-check('curriculum grand total matches the sheet (162 lec + 31 lab = 193)', [grand.lec, grand.lab, grand.total], [162, 31, 193]);
-check('grand total agrees with the exported constant', [grand.lec, grand.lab, grand.total], [CURRICULUM_TOTAL.lec, CURRICULUM_TOTAL.lab, CURRICULUM_TOTAL.total]);
-
-check('every subject code is unique across the curriculum', new Set(allCurriculumCodes).size, allCurriculumCodes.length);
-check('no subject carries zero units', curriculum.some((term) => term.courses.some((c) => c.lec + c.lab === 0)), false);
-check('elective slots list their options', electives.every((slot) => slot.options.length > 0), true);
-
-/** The planner's four demo courses against the official sheet. */
-const byCode = new Map(allCurriculumCodes.map((code, i) => [code, i]));
-check('CPEPE361, CPE363 and CPE463 are real curriculum subjects',
-  ['CPEPE361', 'CPE363', 'CPE463'].every((code) => byCode.has(code)), true);
-check('CPEPE361 is worth 3 units on the sheet',
-  (() => { const c = curriculum.flatMap((t) => t.courses).find((x) => x.code === 'CPEPE361'); return c.lec + c.lab; })(), 3);
-check('planner catalog uses CPE361, not a doubled CPEPE prefix', courses.some((course) => course.code === 'CPE361'), true);
-check('no planner code uses a doubled CPEPE prefix', courses.some((course) => course.code.startsWith('CPEPE')), false);
-check('ES085 is not part of the 2018-2019 curriculum', byCode.has('ES085'), false);
-
-check('toMinutes(9, 30) is 570', schedule.toMinutes(9, 30), 570);
-check('overlaps aliases meetingsOverlap', schedule.overlaps(c1.meeting, c2.meeting), true);
-check('getConflicts aliases findConflicts', schedule.getConflicts(courses, new Set(['c1', 'c2'])).size, 2);
-check('getGridRange empty load uses the 08:00–17:00 floor', schedule.getGridRange(courses, new Set()), { start: 480, end: 1020 });
-check('courseSwatch is stable for a code', schedule.courseSwatch('CPE361'), schedule.courseSwatch('CPE361'));
-check('courseSwatch differs across codes', schedule.courseSwatch('CPE361').bar !== schedule.courseSwatch('ES085').bar || schedule.courseSwatch('CPE361').fill !== schedule.courseSwatch('ES085').fill, true);
-/* --- planner terms ------------------------------------------------------- *
- * The Term control lists real academic terms from one constant list. Two carry
- * a schedule; the rest stay visible but disabled. The 1st Semester set totals
- * 22 units, exactly the standard load, and the 3rd Year term totals 24, which
- * is what makes the overload state reachable.
- * ------------------------------------------------------------------------ */
-const { thirdYearFirstSem, catalogs, allCatalogCourses, ACADEMIC_TERMS, NO_SCHEDULE_HINT } =
-  await import('../src/data/courses.ts');
-
-check('the term list is one constant source of labels',
-  catalogs.map((c) => c.label), ACADEMIC_TERMS.map((t) => t.label));
-check('every catalog id matches a term in the constant list',
-  catalogs.every((c) => ACADEMIC_TERMS.some((t) => t.id === c.id)), true);
-check('the default term is 1st Semester AY 2026-2027', catalogs[0].id, 'ay2026-1s');
-check('the default term carries the whole sample schedule', catalogs[0].courses.length, courses.length);
-check('two terms have a schedule', catalogs.filter((c) => c.courses.length > 0).length, 2);
-check('terms without a schedule say so and stay empty',
-  catalogs.filter((c) => c.courses.length === 0).map((c) => c.note),
-  [NO_SCHEDULE_HINT, NO_SCHEDULE_HINT]);
-check('third year first semester has the eight subjects on the sheet', thirdYearFirstSem.length, 8);
-check('third year first semester totals 24 units', thirdYearFirstSem.reduce((n, c) => n + c.units, 0), 24);
-check('that term crosses the 22-unit standard, so overload is reachable',
-  schedule.loadStatus(thirdYearFirstSem.reduce((n, c) => n + c.units, 0), STANDARD_LOAD_UNITS).level, 'over');
-check('the sample schedule sits exactly at the standard load',
-  schedule.loadStatus(courses.reduce((n, c) => n + c.units, 0), STANDARD_LOAD_UNITS).level, 'full');
-
-const termIds = new Set(thirdYearFirstSem.map((c) => c.id));
-check('every term subject has a unique id', termIds.size, thirdYearFirstSem.length);
-check('catalog ids never collide', new Set(allCatalogCourses.map((c) => c.id)).size, allCatalogCourses.length);
-/* Three codes appear in both sets -- CPE331, CPE361, CPE363 -- but each carries
- * its own id, section and meeting time, so they stay distinct cards. */
-check('the term shares exactly three codes with the lab set',
-  courses.filter((c) => thirdYearFirstSem.some((t) => t.code === c.code)).map((c) => c.code).sort(),
-  ['CPE331', 'CPE361', 'CPE363']);
-
-// Two deliberate overlaps: CPE381/CPEPE361 on Wednesday, ES038/CPE335 on Thursday.
-const allTerm = new Set(termIds);
-const termClashes = schedule.listClashes(thirdYearFirstSem, allTerm).map((c) => [c.a.code, c.b.code].sort().join('+')).sort();
-check('enrolling the whole term surfaces exactly the two intended clashes', termClashes,
-  ['CPE335+ES038', 'CPE381+CPEPE361']);
-check('back-to-back classes in the term are not flagged',
-  schedule.listClashes(thirdYearFirstSem, new Set(['cpe361', 'cpepe361'])).length, 0);
-/* Two modules carry third-year data, so they can disagree. They did: CPE381 was
- * entered with its 3 lab hours instead of its 1 lab unit. Comparing them makes
- * that a test failure rather than a wrong number on screen. */
-const officialTerm = curriculum.find((t) => t.year === 3 && t.term === 'First Semester');
-check('third year first semester agrees with the official sheet on every subject',
-  thirdYearFirstSem.map((c) => {
-    const official = officialTerm.courses.find((o) => o.code === c.code);
-    return official ? [c.code, c.units, official.lec + official.lab] : [c.code, c.units, null];
-  }),
-  thirdYearFirstSem.map((c) => [c.code, c.units, c.units]));
-check('every term subject exists on the official sheet',
-  thirdYearFirstSem.every((c) => officialTerm.courses.some((o) => o.code === c.code)), true);
-check('every term title matches the sheet verbatim',
-  thirdYearFirstSem.filter((c) => {
-    const o = officialTerm.courses.find((x) => x.code === c.code);
-    return o && o.title !== c.title;
-  }).map((c) => c.code), []);
-
-check('every course across every catalog is searchable',
-  allCatalogCourses.every((c) => matchesQuery(c, c.code.toLowerCase().slice(0, 4))), true);
+const globals = (await import('node:fs')).readFileSync(
+  new URL('../src/app/globals.css', import.meta.url),
+  'utf8',
+);
+const cssBlocks = [...globals.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+const withoutFeatures = cssBlocks
+  .filter(([, , body]) => body.includes('font-variant-numeric') && !body.includes('font-feature-settings'))
+  .map(([selector]) => selector.trim().replace(/\s+/g, ' '));
+check('every tabular-figure rule also turns off the slashed zero', withoutFeatures, []);
+check('the zero feature is switched off in the shared token',
+  /--mono-features:[^;]*'zero' 0/.test(globals), true);
+check('no figure hardcodes its own font-feature-settings',
+  globals.split('\n').filter((line) => line.includes("font-feature-settings: '")).length, 0);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

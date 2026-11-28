@@ -1,9 +1,16 @@
 'use client';
 
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { courses, type Course, type Meeting } from '@/data/courses';
+import {
+  coursesForTerm,
+  meetsLabel,
+  whereLabel,
+  type Course,
+  type Meeting,
+  type TermId,
+} from '@/data/curriculum';
 import { hydrate, isSelected, setCourse, useStudyLoad } from '@/lib/enrollment';
-import { courseSwatch, formatDays, formatRange, meetingsOverlap, overlapOf } from '@/lib/schedule';
+import { courseSwatch, coursesClash, firstOverlap, formatRange, meetingsOf } from '@/lib/schedule';
 import { AlertIcon, CheckIcon, MinusIcon, PlusIcon } from './Icons';
 
 export interface CourseCardProps {
@@ -12,8 +19,17 @@ export interface CourseCardProps {
   code: string;
   title: string;
   units: number;
-  section: string;
-  meeting: Meeting;
+  lecUnits: number;
+  labUnits: number;
+  /** null until the university publishes a room. Never a guess. */
+  room: string | null;
+  section: string | null;
+  /** null until the university publishes meeting times. */
+  meetings: Meeting[] | null;
+  /** For an elective slot, the subjects that may fill it. */
+  electiveOptions: { code: string; title: string }[];
+  /** Which term this course belongs to, so the card can see its peers. */
+  termId: TermId;
 }
 
 /**
@@ -26,16 +42,62 @@ export interface CourseCardProps {
  * two in step: it is how a card learns that "Clear load" or "Undo" changed the
  * whole selection behind its back.
  */
-export default function CourseCard({ id, code, title, units, section, meeting }: CourseCardProps) {
-  const { ids, revision } = useStudyLoad();
+export default function CourseCard({
+  id,
+  code,
+  title,
+  units,
+  lecUnits,
+  labUnits,
+  room,
+  section,
+  meetings,
+  electiveOptions,
+  termId,
+}: CourseCardProps) {
+  const { ids, revision } = useStudyLoad(termId);
   const [enrolled, setEnrolled] = useState(false);
   const [hint, setHint] = useState(false);
   const swatch = courseSwatch(code);
 
+  /** The course as the data module knows it, so helpers get one shape. */
+  const course = useMemo<Course>(
+    () => ({
+      id,
+      termId,
+      code,
+      title,
+      lecUnits,
+      labUnits,
+      units,
+      room,
+      section,
+      meetings,
+      where: whereLabel(room, section),
+      meets: meetsLabel(meetings),
+      electiveOptions,
+      prereq: [],
+      coreq: [],
+    }),
+    [
+      id,
+      termId,
+      code,
+      title,
+      lecUnits,
+      labUnits,
+      units,
+      room,
+      section,
+      meetings,
+      electiveOptions,
+    ],
+  );
+
   useEffect(() => {
-    hydrate();
+    hydrate(termId);
     setEnrolled(isSelected(id));
-  }, [id, revision]);
+  }, [id, termId, revision]);
 
   /**
    * The server always renders "not enrolled" because it cannot see storage.
@@ -51,20 +113,28 @@ export default function CourseCard({ id, code, title, units, section, meeting }:
 
   /**
    * Which of the courses already in the load collide with this one. Derived
-   * here from the static catalog and the shared selection, so the card stays
+   * here from the active term and the shared selection, so the card stays
    * correct without the planner having to reach back into it.
+   *
+   * `coursesClash` is null-safe, so an unscheduled course simply never
+   * collides — there is no published time for it to collide in.
    */
   const conflicts: Course[] = useMemo(
     () =>
-      courses.filter(
-        (other) => other.id !== id && ids.has(other.id) && meetingsOverlap(meeting, other.meeting),
+      coursesForTerm(termId).filter(
+        (other) => other.id !== id && ids.has(other.id) && coursesClash(course, other),
       ),
-    [id, meeting, ids],
+    [course, id, ids, termId],
   );
 
   const hasConflict = enrolled && conflicts.length > 0;
   const wouldClash = !enrolled && conflicts.length > 0;
   const showWouldClash = wouldClash && hint;
+  const scheduled = meetingsOf(course).length > 0;
+  const electiveLine =
+    electiveOptions.length > 0
+      ? `Options: ${electiveOptions.map((option) => option.code).join(', ')}`
+      : null;
 
   return (
     <article
@@ -73,6 +143,7 @@ export default function CourseCard({ id, code, title, units, section, meeting }:
       data-clash={hasConflict}
       data-warn={wouldClash || undefined}
       data-live={live}
+      data-scheduled={scheduled}
       style={
         {
           '--course-bar': swatch.bar,
@@ -82,46 +153,50 @@ export default function CourseCard({ id, code, title, units, section, meeting }:
       }
     >
       <div className="course-top">
-        <h3 className="course-name">
-          <span className="course-code">{code}</span>
-          <span className="course-title">{title}</span>
-        </h3>
+        <p className="course-code">{code}</p>
         <p className="course-units">
           <span>{units}</span> {units === 1 ? 'unit' : 'units'}
         </p>
       </div>
 
+      <h3 className="course-title">{title}</h3>
+
+      {electiveLine && (
+        <p className="course-options" title={electiveOptions.map((o) => `${o.code} — ${o.title}`).join('\n')}>
+          {electiveLine}
+        </p>
+      )}
+
       <dl className="course-meta">
         <div>
-          <dt>Meets</dt>
-          <dd>
-            {formatDays(meeting.days)}, {formatRange(meeting.start, meeting.end)}
+          <dt>Where</dt>
+          <dd className="course-where">
+            <span className="course-where-text" data-tba={!scheduled || undefined}>
+              {whereLabel(room, section)}
+            </span>
+            {!scheduled && <span className="meta-chip">TBA</span>}
           </dd>
         </div>
         <div>
-          <dt>Where</dt>
-          <dd>
-            {section ? `${meeting.room} · ${section}` : meeting.room}
+          <dt>Meets</dt>
+          <dd className="course-meets" data-tba={!scheduled || undefined}>
+            {meetsLabel(meetings)}
           </dd>
         </div>
       </dl>
 
-      {!enrolled && <p className="course-status">Available</p>}
-
-      {enrolled && (
-        <p className="plan-units">
-          +{units} {units === 1 ? 'unit' : 'units'}
-        </p>
-      )}
+      <p className="course-kind">
+        {labUnits > 0 ? `${lecUnits} lec · ${labUnits} lab` : `${lecUnits} lecture`}
+      </p>
 
       {hasConflict && (
         <ul className="course-conflict" aria-label={`Schedule clashes for ${code}`}>
           {conflicts.map((other) => {
-            const overlap = overlapOf(meeting, other.meeting);
-            const day = overlap?.days[0] ?? other.meeting.days[0];
-            const range = overlap
-              ? formatRange(other.meeting.start, other.meeting.end)
-              : formatRange(other.meeting.start, other.meeting.end);
+            const found = firstOverlap(course, other);
+            const day = found?.overlap.days[0] ?? meetingsOf(other)[0]?.days[0] ?? '';
+            const range = found
+              ? formatRange(found.overlap.start, found.overlap.end)
+              : other.meets;
             return (
               <li key={other.id}>
                 <AlertIcon />
@@ -136,13 +211,16 @@ export default function CourseCard({ id, code, title, units, section, meeting }:
       )}
 
       {showWouldClash && (
-        <ul className="course-conflict course-conflict-preview" aria-label={`Adding ${code} would clash`}>
+        <ul
+          className="course-conflict course-conflict-preview"
+          aria-label={`Adding ${code} would clash`}
+        >
           {conflicts.map((other) => {
-            const overlap = overlapOf(meeting, other.meeting);
-            const day = overlap?.days[0] ?? other.meeting.days[0];
-            const range = overlap
-              ? formatRange(overlap.start, overlap.end)
-              : formatRange(other.meeting.start, other.meeting.end);
+            const found = firstOverlap(course, other);
+            const day = found?.overlap.days[0] ?? meetingsOf(other)[0]?.days[0] ?? '';
+            const range = found
+              ? formatRange(found.overlap.start, found.overlap.end)
+              : other.meets;
             return (
               <li key={other.id}>
                 <AlertIcon />
@@ -156,40 +234,60 @@ export default function CourseCard({ id, code, title, units, section, meeting }:
       )}
 
       <div className="card-foot">
-        {!enrolled ? (
-          <button
-            type="button"
-            className="btn enroll enroll-add"
-            aria-pressed={false}
-            data-warn={wouldClash || undefined}
-            onMouseEnter={() => setHint(true)}
-            onMouseLeave={() => setHint(false)}
-            onFocus={() => setHint(true)}
-            onBlur={() => setHint(false)}
-            onClick={() => setCourse(id, true)}
-          >
-            <span>
-              Add to plan
-              <span className="sr-only"> {code}</span>
-            </span>
-            {wouldClash ? <AlertIcon /> : <PlusIcon />}
-          </button>
-        ) : (
-          <div className="plan-actions">
-            <p className="plan-state">
+        <p className="course-state" data-enrolled={enrolled}>
+          {enrolled ? (
+            <>
               <CheckIcon />
               In your plan
               <span className="sr-only"> {code}</span>
-            </p>
-            <button type="button" className="btn enroll-remove" onClick={() => setCourse(id, false)}>
+            </>
+          ) : (
+            <>
+              Available
+              <span className="sr-only"> {code}</span>
+            </>
+          )}
+        </p>
+
+        <div className="card-action">
+          {enrolled && (
+            <span className="plan-units">
+              +{units} {units === 1 ? 'unit' : 'units'}
+            </span>
+          )}
+          {!enrolled ? (
+            <button
+              type="button"
+              className="btn btn-outline"
+              aria-pressed={false}
+              data-warn={wouldClash || undefined}
+              onMouseEnter={() => setHint(true)}
+              onMouseLeave={() => setHint(false)}
+              onFocus={() => setHint(true)}
+              onBlur={() => setHint(false)}
+              onClick={() => setCourse(id, true)}
+            >
+              <PlusIcon />
+              <span>
+                Add to plan
+                <span className="sr-only"> {code}</span>
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-outline"
+              aria-pressed={true}
+              onClick={() => setCourse(id, false)}
+            >
+              <MinusIcon />
               <span>
                 Remove
                 <span className="sr-only"> {code}</span>
               </span>
-              <MinusIcon />
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </article>
   );

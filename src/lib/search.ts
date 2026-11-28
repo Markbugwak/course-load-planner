@@ -1,4 +1,4 @@
-import type { Course } from '@/data/courses';
+import type { Course } from '@/data/curriculum';
 
 /** Lowercase and drop every space so "cpe 363" finds "CPE363". */
 function squash(text: string): string {
@@ -6,23 +6,39 @@ function squash(text: string): string {
 }
 
 /**
+ * The text a course is searchable by.
+ *
+ * `where` and `meets` are the same labels the card prints, and they already read
+ * "GLE--- - H-" and "TBA" for an unscheduled subject — so searching "TBA" finds
+ * every course with no published time, and "GLE" finds them by their placeholder
+ * room, with no special-casing and no way for search and the card to drift.
+ */
+export function searchableText(course: Course): string {
+  return [
+    course.code,
+    course.title,
+    course.where,
+    course.meets,
+    // A course can meet in more than one room, so each meeting's own room is
+    // indexed too. `?? []` keeps this null-safe for the unscheduled majority.
+    ...(course.meetings ?? []).flatMap((meeting) => [meeting.room, meeting.days.join(' ')]),
+    ...course.electiveOptions.flatMap((option) => [option.code, option.title]),
+  ].join(' ');
+}
+
+/**
  * A course matches when every word the student typed appears somewhere in its
- * code, title, section, room or meeting days. Words are matched independently,
- * so "arch thu" finds Computer Architecture on Thursdays.
+ * code, title, room, section, meeting line or elective options. Words are
+ * matched independently, so "arch thu" finds Computer Architecture on Thursdays.
+ *
+ * Null-safe by construction: an unscheduled course contributes its placeholder
+ * labels rather than throwing on a null meeting.
  */
 export function matchesQuery(course: Course, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
 
-  const haystack = squash(
-    [
-      course.code,
-      course.title,
-      course.section,
-      course.meeting.room,
-      course.meeting.days.join(' '),
-    ].join(' '),
-  );
+  const haystack = squash(searchableText(course));
 
   // A query typed with an internal space ("cpe 363") also matches as one token.
   const joined = squash(query);

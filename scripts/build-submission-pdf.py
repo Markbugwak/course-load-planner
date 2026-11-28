@@ -36,7 +36,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 # --- edit these, or pass --name / --section / --url -------------------------
 NAME = "[Your full name]"
-SECTION = "[Your section, e.g. BS-CPE 3A]"
+SECTION = "CPEPE361 - H1"
 LIVE_URL = "[https://your-deployed-planner-url]"
 # ---------------------------------------------------------------------------
 
@@ -221,8 +221,8 @@ def main() -> int:
       "face='Courier'>id</font>. <font face='Courier'>src/app/courses/page.tsx</font> "
       "is a Server Component: it has no <font face='Courier'>\"use client\"</font> "
       "directive, so Next.js renders it on the server and sends finished HTML.")
-    f += code_block("src/data/courses.ts (excerpt)", excerpt(
-        "src/data/courses.ts", "export const courses", "];"), s)
+    f += code_block("src/data/curriculum.ts (excerpt)", excerpt(
+        "src/data/curriculum.ts", "export const curriculum", "];"), s)
     f += code_block("src/app/courses/page.tsx (excerpt)", excerpt(
         "src/app/courses/page.tsx", "  return (", "  );"), s)
 
@@ -263,15 +263,16 @@ def main() -> int:
       "calls the setter with the opposite of the current value; React re-renders "
       "only that card, and the ternary on the button picks the other label.")
     f += code_block("src/components/CourseCard.tsx (excerpt)", excerpt(
-        "src/components/CourseCard.tsx", "  const [enrolled, setEnrolled]", "  }, [id, revision]);"), s)
+        "src/components/CourseCard.tsx", "  const [enrolled, setEnrolled]", "  }, [id, termId, revision]);"), s)
     f += code_block("src/components/CourseCard.tsx (excerpt)", excerpt(
-        "src/components/CourseCard.tsx", "          <span>\n            {/* Ternary", "          </span>"), s)
+        "src/components/CourseCard.tsx", "          {!enrolled ? (", "          )}"), s)
 
-    P("The visible label is the ternary the exam asks for: "
-      "<b>Enroll Now</b> &#8596; <b>Enrolled (Click to Drop)</b>. The course code "
-      "appended inside <font face='Courier'>.sr-only</font> is invisible on screen "
-      "but joins the button's accessible name, so a screen reader hears "
-      "\u201cEnroll Now CPEPE361\u201d instead of four identical buttons. Because the "
+    P("The ternary the exam asks for picks between two outlined buttons, "
+      "<b>Add to plan</b> and <b>Remove</b>, with <b>Available</b> or "
+      "<b>In your plan</b> above them. The course code appended inside "
+      "<font face='Courier'>.sr-only</font> is invisible on screen but joins the "
+      "button's accessible name, so a screen reader hears "
+      "\u201cAdd to plan CPEPE361\u201d instead of ten identical buttons. Because the "
       "accessible name still contains the full visible text, WCAG 2.5.3 "
       "(Label in Name) holds.")
 
@@ -333,7 +334,7 @@ def main() -> int:
       "defensive: corrupt JSON, a non-array payload, or a browser that blocks "
       "storage entirely all fall back to an empty load instead of throwing.")
     f += code_block("src/lib/enrollment.ts (excerpt)", excerpt(
-        "src/lib/enrollment.ts", "function readStorage()", "}"), s)
+        "src/lib/enrollment.ts", "function readArray(key: string)", "}"), s)
 
     P("2.4 How it was tested on the live app", "h3")
     B([
