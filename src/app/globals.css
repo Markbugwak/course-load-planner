@@ -1139,11 +1139,11 @@ ol {
   box-shadow: var(--shadow-md);
 }
 
-.course-card[data-enrolled='true']::before {
+.course-card::before {
   content: '';
   position: absolute;
   inset: -1px auto -1px -1px;
-  width: 4px;
+  width: 3px;
   border-radius: var(--radius-sm) 0 0 var(--radius-sm);
   background: var(--course-bar, var(--brand));
 }
@@ -1170,9 +1170,6 @@ ol {
 }
 
 .course-code {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
   font-family: var(--font-mono);
   font-size: 22px;
   font-weight: 500;
@@ -1181,15 +1178,6 @@ ol {
   color: var(--brand);
   font-variant-numeric: lining-nums tabular-nums;
   font-feature-settings: 'tnum' 1, 'zero' 0;
-}
-
-.course-swatch {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--course-bar, var(--brand));
-  box-shadow: 0 0 0 1px rgba(23, 17, 14, 0.08);
 }
 
 .course-title {
@@ -1242,9 +1230,6 @@ ol {
 }
 
 .course-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   margin-top: var(--space-4);
   font-size: 14px;
   color: var(--muted);
@@ -1264,13 +1249,11 @@ ol {
   font-feature-settings: 'tnum' 1, 'zero' 0;
 }
 
-.status-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  margin: 0 2.5px;
-  border: 1.5px solid var(--muted);
-  border-radius: 50%;
+.course-card ul,
+.course-card ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
 }
 
 .course-conflict {

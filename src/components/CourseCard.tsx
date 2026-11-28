@@ -83,10 +83,7 @@ export default function CourseCard({ id, code, title, units, section, meeting }:
     >
       <div className="course-top">
         <h3 className="course-name">
-          <span className="course-code">
-            <span className="course-swatch" aria-hidden="true" />
-            {code}
-          </span>
+          <span className="course-code">{code}</span>
           <span className="course-title">{title}</span>
         </h3>
         <p className="course-units">
@@ -109,12 +106,7 @@ export default function CourseCard({ id, code, title, units, section, meeting }:
         </div>
       </dl>
 
-      {!enrolled && (
-        <p className="course-status">
-          <span className="status-dot" aria-hidden="true" />
-          Available
-        </p>
-      )}
+      {!enrolled && <p className="course-status">Available</p>}
 
       {enrolled && (
         <p className="plan-units">
