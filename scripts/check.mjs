@@ -236,5 +236,16 @@ const filtered = await import('../src/lib/enrollment.ts?filtered');
 filtered.hydrate();
 check('hydration filters non-string ids and deduplicates', [...filtered.getSelected()], ['c2']);
 
+/* --- storage permission failures ------------------------------------------ */
+window.localStorage.getItem = () => { throw new Error('storage access denied'); };
+window.localStorage.setItem = () => { throw new Error('storage quota or access denied'); };
+const blocked = await import('../src/lib/enrollment.ts?blocked');
+blocked.hydrate();
+check('blocked localStorage read does not crash hydration', blocked.getSelected().size, 0);
+blocked.setCourse('c1', true);
+check('blocked localStorage write does not crash enrollment', [...blocked.getSelected()], ['c1']);
+blocked.clearLoad();
+check('blocked localStorage write does not crash clearing', blocked.getSelected().size, 0);
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
