@@ -216,5 +216,25 @@ const fresh = await import('../src/lib/enrollment.ts?corrupt');
 fresh.hydrate();
 check('corrupt storage falls back to an empty load', fresh.getSelected().size, 0);
 
+
+/* --- additional edge cases ----------------------------------------------- */
+check('formatTime handles midnight', schedule.formatTime(0), '00:00');
+check('formatTime handles the last minute of a day', schedule.formatTime(1439), '23:59');
+check('same time on different weekdays is not a clash', schedule.meetingsOverlap({ days: ['Mon'], start: 540, end: 600, room: 'A' }, { days: ['Tue'], start: 540, end: 600, room: 'B' }), false);
+check('identical meeting windows collide', schedule.overlapOf({ days: ['Fri'], start: 540, end: 600, room: 'A' }, { days: ['Fri'], start: 540, end: 600, room: 'B' }), { days: ['Fri'], start: 540, end: 600 });
+check('empty search matches all with whitespace', matchesQuery(c1, '   '), true);
+check('search can match section', matchesQuery(c1, 'cpe 3a'), true);
+check('search can match title fragments', matchesQuery(c4, 'architecture'), true);
+const triple = [ { ...saturdayCourse, id: 'p', meeting: { days: ['Wed'], start: 540, end: 660, room: 'A' } }, { ...saturdayCourse, id: 'q', meeting: { days: ['Wed'], start: 570, end: 630, room: 'B' } }, { ...saturdayCourse, id: 'r', meeting: { days: ['Wed'], start: 600, end: 690, room: 'C' } } ];
+const tripleSelected = new Set(['p', 'q', 'r']);
+const tripleConflicts = schedule.findConflicts(triple, tripleSelected);
+check('three-way overlapping classes report three unique pairs', schedule.countClashes(tripleConflicts), 3);
+check('three-way overlap produces three clash entries', schedule.listClashes(triple, tripleSelected).length, 3);
+check('unselected classes are excluded from week layout', schedule.buildWeek(triple, new Set(['q']), new Map()).days[2].items.map(i => i.course.id), ['q']);
+storage.set('clp.study-load.v1', JSON.stringify([1, 'c2', null, 'c2']));
+const filtered = await import('../src/lib/enrollment.ts?filtered');
+filtered.hydrate();
+check('hydration filters non-string ids and deduplicates', [...filtered.getSelected()], ['c2']);
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
