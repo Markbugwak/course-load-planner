@@ -37,6 +37,11 @@ jobs:
       - name: Resolve Pages base path
         id: pages
         uses: actions/configure-pages@v5
+        with:
+          # Turn Pages on for this repo the first time this runs, so the
+          # workflow needs no manual trip to Settings -> Pages. It uses the
+          # `pages: write` permission declared above.
+          enablement: true
 
       - name: Build static export
         run: npm run build:static
