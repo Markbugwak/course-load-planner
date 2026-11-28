@@ -1622,7 +1622,7 @@ ol {
   font-weight: 700;
   line-height: 1.25;
   white-space: nowrap;
-  color: var(--course-bar, var(--brand));
+  color: var(--course-ink, var(--surface));
   font-variant-numeric: lining-nums tabular-nums;
   font-feature-settings: var(--mono-features);
 }
@@ -1631,8 +1631,19 @@ ol {
   color: var(--alert);
 }
 
-/* Nothing inside a block is ever cut with an ellipsis. Line 2 wraps, so when
-   the lane is too narrow for "GLE603 - H1" the section simply drops to a third
+/* Keep the class time directly under its code so the timetable is readable
+   without needing to hover over a block. */
+.week-time {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: var(--mono-features);
+}
+
+/* Nothing inside a block is ever cut with an ellipsis. Line 3 wraps, so when
+   the lane is too narrow for "GLE603 - H1" the section simply drops to another
    line instead of being truncated. */
 .week-where {
   display: flex;
