@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { STANDARD_LOAD_UNITS } from '@/data/courses';
+import { STANDARD_LOAD_UNITS } from '@/data/curriculum';
 import { loadStatus, type LoadStatus } from '@/lib/schedule';
 import { AlertIcon } from './Icons';
 
@@ -19,7 +19,11 @@ function units(n: number): string {
   return `${n} ${n === 1 ? 'unit' : 'units'}`;
 }
 
-/** One sentence that says where the load stands, so colour is never the only cue. */
+/**
+ * One sentence that says where the load stands, so colour is never the only cue.
+ * Over the standard load is a calm warning rather than an error — several
+ * curriculum terms exceed 22 units on their own.
+ */
 export function describeLoad({ level, remaining }: LoadStatus): string {
   switch (level) {
     case 'empty':
@@ -29,7 +33,7 @@ export function describeLoad({ level, remaining }: LoadStatus): string {
     case 'full':
       return 'Full standard load';
     case 'over':
-      return `${units(-remaining)} over the standard load`;
+      return `${units(-remaining)} over the standard ${STANDARD_LOAD_UNITS}-unit load`;
   }
 }
 
@@ -58,26 +62,13 @@ export default function StudyLoadBar({
           </span>
         </p>
 
-        <p className="load-message" data-level={status.level}>
+        {/* The number alone is a colour cue on some levels; this says it in words. */}
+        <p className="load-message" data-level={status.level} aria-live="polite">
           {status.level === 'over' && <AlertIcon />}
-          {status.level === 'full' && <span className="load-ok" aria-hidden="true" />}
           {summary}
         </p>
 
         <div className="load-actions">
-          <div className="segmented load-panel" role="group" aria-label="Planner view">
-            <button
-              type="button"
-              aria-pressed={panel === 'courses'}
-              onClick={() => onPanelChange('courses')}
-            >
-              Courses
-            </button>
-            <button type="button" aria-pressed={panel === 'week'} onClick={() => onPanelChange('week')}>
-              Week
-            </button>
-          </div>
-
           {clashes > 0 && (
             <a className="load-flag" href="#clashes">
               <AlertIcon />
@@ -86,13 +77,32 @@ export default function StudyLoadBar({
           )}
 
           {count > 0 && (
-            <button type="button" className="btn btn-quiet" onClick={onClear}>
+            <button type="button" className="btn btn-outline btn-compact" onClick={onClear}>
               Clear load
             </button>
           )}
+
+          <div className="segmented load-panel" role="group" aria-label="Planner view">
+            <button
+              type="button"
+              aria-pressed={panel === 'courses'}
+              onClick={() => onPanelChange('courses')}
+            >
+              Courses
+            </button>
+            <button
+              type="button"
+              aria-pressed={panel === 'week'}
+              onClick={() => onPanelChange('week')}
+            >
+              Week
+            </button>
+          </div>
         </div>
       </div>
 
+      {/* The empty part of the bar stays visible, so the number reads against a
+          real track rather than a bare figure. */}
       <div
         className="load-meter"
         aria-hidden="true"

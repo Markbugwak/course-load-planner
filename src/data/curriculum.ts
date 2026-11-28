@@ -235,3 +235,201 @@ export function curriculumUnits(): TermUnits {
 export const allCurriculumCodes: string[] = curriculum.flatMap((term) =>
   term.courses.map((course) => course.code),
 );
+
+/* ==========================================================================
+   Planner model
+   --------------------------------------------------------------------------
+   Everything below is derived from `curriculum` above. The curriculum sheet is
+   the ONLY source of subjects: codes, titles and units are never edited here,
+   and nothing in this file invents a room, a section or a meeting time.
+
+   No official schedule has been published for these terms, so every course
+   carries `meetings: null`, `room: null` and `section: null`. The planner
+   renders the placeholders below rather than a plausible-looking guess.
+   ========================================================================== */
+
+/**
+ * A regular semester load is 22 units. Every "N / 22 units" figure, the meter
+ * fill and the "units left" count derive from this one constant. Several
+ * curriculum terms exceed it, which is why going over is a calm warning and not
+ * an error.
+ */
+export const STANDARD_LOAD_UNITS = 22;
+
+/** Shown until the university publishes times, rooms and sections. */
+export const TIME_PLACEHOLDER = 'TBA';
+export const ROOM_PLACEHOLDER = 'GLE---';
+export const SECTION_PLACEHOLDER = 'H-';
+
+/** The source line, used by the footer and the planner disclaimer. */
+export const CURRICULUM_SOURCE_NOTE =
+  'Curriculum Year 2018 - 2019, BS Computer Engineering, CIT-U';
+
+export type Weekday = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat';
+
+export interface Meeting {
+  days: Weekday[];
+  /** Minutes after midnight, so overlap maths is plain integer arithmetic. */
+  start: number;
+  end: number;
+  room: string;
+}
+
+export interface Course {
+  /** Subject code. Unique across the whole curriculum, and the store key. */
+  id: string;
+  termId: TermId;
+  code: string;
+  title: string;
+  lecUnits: number;
+  labUnits: number;
+  /** lecUnits + labUnits. */
+  units: number;
+  /** null until an official schedule exists. Never a guess. */
+  room: string | null;
+  section: string | null;
+  /** null when the course has no published meeting yet. */
+  meetings: Meeting[] | null;
+  /**
+   * Display labels, derived here from the placeholders so the card, the search
+   * index and the week tooltip can never disagree about what "unscheduled"
+   * looks like. `where` is "GLE603 - H1" once a schedule exists, "GLE--- - H-"
+   * until then; `meets` is the meeting line or "TBA".
+   */
+  where: string;
+  meets: string;
+  /** For an elective slot: the subjects that may fill it. */
+  electiveOptions: { code: string; title: string }[];
+  prereq: string[];
+  coreq: string[];
+}
+
+export type TermId =
+  | 'y1-s1'
+  | 'y1-s2'
+  | 'y2-s1'
+  | 'y2-s2'
+  | 'y2-summer'
+  | 'y3-s1'
+  | 'y3-s2'
+  | 'y3-summer'
+  | 'y4-s1'
+  | 'y4-s2';
+
+export interface TermMeta {
+  id: TermId;
+  /** Full name, shown in the Term menu. */
+  label: string;
+  /** Compact name, shown in the closed control below 640px. */
+  shortLabel: string;
+  year: number;
+  term: Term;
+}
+
+/**
+ * The ten terms, in curriculum order. The Term selector lists exactly this,
+ * with no "(no schedule)" suffix and no academic-year suffix.
+ */
+export const TERMS: TermMeta[] = [
+  { id: 'y1-s1', label: '1st Year · 1st Semester', shortLabel: '1Y 1S', year: 1, term: 'First Semester' },
+  { id: 'y1-s2', label: '1st Year · 2nd Semester', shortLabel: '1Y 2S', year: 1, term: 'Second Semester' },
+  { id: 'y2-s1', label: '2nd Year · 1st Semester', shortLabel: '2Y 1S', year: 2, term: 'First Semester' },
+  { id: 'y2-s2', label: '2nd Year · 2nd Semester', shortLabel: '2Y 2S', year: 2, term: 'Second Semester' },
+  { id: 'y2-summer', label: '2nd Year · Summer', shortLabel: '2Y SUM', year: 2, term: 'Summer' },
+  { id: 'y3-s1', label: '3rd Year · 1st Semester', shortLabel: '3Y 1S', year: 3, term: 'First Semester' },
+  { id: 'y3-s2', label: '3rd Year · 2nd Semester', shortLabel: '3Y 2S', year: 3, term: 'Second Semester' },
+  { id: 'y3-summer', label: '3rd Year · Summer', shortLabel: '3Y SUM', year: 3, term: 'Summer' },
+  { id: 'y4-s1', label: '4th Year · 1st Semester', shortLabel: '4Y 1S', year: 4, term: 'First Semester' },
+  { id: 'y4-s2', label: '4th Year · 2nd Semester', shortLabel: '4Y 2S', year: 4, term: 'Second Semester' },
+];
+
+/** Where a first-time visitor lands. */
+export const DEFAULT_TERM_ID: TermId = 'y1-s1';
+
+/** Term metadata by id; falls back to the default for an unknown id. */
+export function getTerm(id: string): TermMeta {
+  return TERMS.find((term) => term.id === id) ?? TERMS.find((t) => t.id === DEFAULT_TERM_ID)!;
+}
+
+/** The elective options that may fill a slot, matched by code or by title. */
+function optionsFor(course: CurriculumCourse): { code: string; title: string }[] {
+  const slot = electives.find(
+    (entry) =>
+      entry.slot.includes(`(${course.code})`) ||
+      entry.slot === course.title ||
+      entry.slot.startsWith(course.title),
+  );
+  return slot ? slot.options : [];
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** "09:00-10:30" for one meeting, on a 24-hour clock so times line up in mono. */
+function meetingLabel(meeting: Meeting): string {
+  return `${pad(Math.floor(meeting.start / 60))}:${pad(meeting.start % 60)}-${pad(
+    Math.floor(meeting.end / 60),
+  )}:${pad(meeting.end % 60)}`;
+}
+
+export function whereLabel(room: string | null, section: string | null): string {
+  return `${room ?? ROOM_PLACEHOLDER} - ${section ?? SECTION_PLACEHOLDER}`;
+}
+
+export function meetsLabel(meetings: Meeting[] | null): string {
+  if (meetings === null || meetings.length === 0) return TIME_PLACEHOLDER;
+  return meetings
+    .map((meeting) => `${meeting.days.join(' · ')} ${meetingLabel(meeting)}`)
+    .join(', ');
+}
+
+function toCourse(termId: TermId, course: CurriculumCourse): Course {
+  return {
+    id: course.code,
+    termId,
+    code: course.code,
+    title: course.title,
+    lecUnits: course.lec,
+    labUnits: course.lab,
+    units: course.lec + course.lab,
+    room: null,
+    section: null,
+    meetings: null,
+    where: whereLabel(null, null),
+    meets: meetsLabel(null),
+    electiveOptions: optionsFor(course),
+    prereq: course.prereq,
+    coreq: course.coreq,
+  };
+}
+
+const COURSES_BY_TERM = new Map<TermId, Course[]>(
+  TERMS.map((meta) => {
+    const entry = curriculum.find((t) => t.year === meta.year && t.term === meta.term);
+    return [meta.id, entry ? entry.courses.map((course) => toCourse(meta.id, course)) : []];
+  }),
+);
+
+/** Every subject in every term, in curriculum order. */
+export const ALL_COURSES: Course[] = TERMS.flatMap((meta) => COURSES_BY_TERM.get(meta.id) ?? []);
+
+/** The subjects offered in one term. */
+export function coursesForTerm(termId: string): Course[] {
+  return COURSES_BY_TERM.get(termId as TermId) ?? [];
+}
+
+/** True when a course has at least one published meeting. */
+export function hasSchedule(course: Course): boolean {
+  return course.meetings !== null && course.meetings.length > 0;
+}
+
+/** Unit total for one term's subject list. */
+export function termUnitsFor(courses: Course[]): TermUnits {
+  return courses.reduce<TermUnits>(
+    (acc, course) => ({
+      lec: acc.lec + course.lecUnits,
+      lab: acc.lab + course.labUnits,
+      total: acc.total + course.units,
+    }),
+    { lec: 0, lab: 0, total: 0 },
+  );
+}

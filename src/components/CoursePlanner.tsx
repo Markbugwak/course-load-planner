@@ -1,10 +1,34 @@
 'use client';
 
 import { Children, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { NO_SCHEDULE_HINT, type Catalog, type Course, type TermId } from '@/data/courses';
-import { clearLoad, getLastAction, getSavedTerm, restoreLoad, saveTerm, useStudyLoad } from '@/lib/enrollment';
-import { WEEKDAYS, buildWeek, countClashes, findConflicts, listClashes, summarize } from '@/lib/schedule';
+import {
+  ALL_COURSES,
+  CURRICULUM_SOURCE_NOTE,
+  DEFAULT_TERM_ID,
+  TERMS,
+  coursesForTerm,
+  getTerm,
+  type TermId,
+} from '@/data/curriculum';
+import {
+  clearLoad,
+  getLastAction,
+  getStoredTerm,
+  restoreLoad,
+  saveTerm,
+  useStudyLoad,
+} from '@/lib/enrollment';
 import { matchesQuery } from '@/lib/search';
+import {
+  WEEKDAYS,
+  buildWeek,
+  countClashes,
+  findConflicts,
+  isScheduled,
+  listClashes,
+  meetingsOf,
+  summarize,
+} from '@/lib/schedule';
 import ConflictNotice from './ConflictNotice';
 import { CheckIcon } from './Icons';
 import SearchField from './SearchField';
@@ -12,10 +36,11 @@ import { CourseGridSkeleton, LoadBarSkeleton, SkeletonStatus } from './Skeletons
 import SiteFooter from './SiteFooter';
 import SiteHeader from './SiteHeader';
 import StudyLoadBar, { type PlannerPanel } from './StudyLoadBar';
+import UndoToast from './UndoToast';
+import UnscheduledList from './UnscheduledList';
 import WeekSchedule from './WeekSchedule';
 
 export interface CoursePlannerProps {
-  catalogs: Catalog[];
   /**
    * The `<CourseCard>` elements the server page already rendered with `.map()`.
    * The planner is a view controller: it decides which of them to show and in
@@ -28,16 +53,18 @@ type View = 'all' | 'enrolled';
 type DayFilter = 'any' | 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat';
 type SortOrder = 'code' | 'title' | 'units' | 'time';
 
-export default function CoursePlanner({ catalogs, children }: CoursePlannerProps) {
-  /* Terms the selector can actually switch to. The others stay visible but
-   * disabled, so the calendar reads complete even when a term has no data. */
-  const withSchedule = catalogs.filter((entry) => entry.courses.length > 0);
+/**
+ * The planner. Everything it shows comes from `src/data/curriculum.ts`: the ten
+ * terms, the subjects in each, and the placeholders it prints where the
+ * university has not yet published a room, a section or a meeting time.
+ */
+export default function CoursePlanner({ children }: CoursePlannerProps) {
+  /** Which academic term is on screen. The server renders the default term, so
+   *  the first client render matches it and hydration cannot desync. */
+  const [termId, setTermId] = useState<TermId>(DEFAULT_TERM_ID);
+  const term = getTerm(termId);
+  const courses = useMemo(() => coursesForTerm(termId), [termId]);
 
-  /** Which academic term is on screen. Defaults to the first term that has a
-   *  schedule, since the empty ones are shown but disabled. */
-  const [catalogId, setCatalogId] = useState(() => withSchedule[0]?.id ?? catalogs[0].id);
-  const catalog = catalogs.find((entry) => entry.id === catalogId) ?? withSchedule[0] ?? catalogs[0];
-  const courses = catalog.courses;
   const [query, setQuery] = useState('');
   const [view, setView] = useState<View>('all');
   const [dayFilter, setDayFilter] = useState<DayFilter>('any');
@@ -46,7 +73,7 @@ export default function CoursePlanner({ catalogs, children }: CoursePlannerProps
   /** The load as it was before "Clear load", kept so the action can be undone. */
   const [cleared, setCleared] = useState<ReadonlySet<string> | null>(null);
   const [removed, setRemoved] = useState<string | null>(null);
-  const { ids, revision, hydrated } = useStudyLoad();
+  const { ids, revision, hydrated } = useStudyLoad(termId);
   /* True only after the first client commit. The course grid must stay in the
    * server HTML — the page renders its cards with `.map()` on the server — so
    * the grid's skeleton is client-only, while the load bar's is not. */
@@ -61,27 +88,19 @@ export default function CoursePlanner({ catalogs, children }: CoursePlannerProps
   }, [ids, cleared]);
 
   /* The saved term is read after mount rather than in the initial state: the
-   * server has no storage, so reading it during render would desync hydration. */
+   * server has no storage, so reading it during render would desync hydration.
+   * An unknown id falls back to the default instead of leaving an empty term. */
   useEffect(() => {
-    const saved = getSavedTerm();
-    if (saved && withSchedule.some((entry) => entry.id === saved)) {
-      setCatalogId(saved as TermId);
-    }
+    const saved = getStoredTerm();
+    if (saved && TERMS.some((entry) => entry.id === saved)) setTermId(saved as TermId);
   }, []);
 
+  /* Removing a course is announced once, then cleared by the toast's own timer. */
   useEffect(() => {
     const action = getLastAction();
     if (action?.type === 'remove') setRemoved(action.id);
-    else if (action?.type === 'add' || action?.type === 'clear' || action?.type === 'restore') {
-      setRemoved(null);
-    }
+    else setRemoved(null);
   }, [revision]);
-
-  useEffect(() => {
-    if (!removed) return;
-    const timer = window.setTimeout(() => setRemoved(null), 5000);
-    return () => window.clearTimeout(timer);
-  }, [removed]);
 
   const load = useMemo(() => summarize(courses, ids), [courses, ids]);
   const conflicts = useMemo(() => findConflicts(courses, ids), [courses, ids]);
@@ -89,21 +108,50 @@ export default function CoursePlanner({ catalogs, children }: CoursePlannerProps
   const week = useMemo(() => buildWeek(courses, ids, conflicts), [courses, ids, conflicts]);
   const clashCount = countClashes(conflicts);
 
+  /** Planned courses with no announced time: counted, but not drawable. */
+  const unscheduled = useMemo(
+    () =>
+      courses
+        .filter((course) => ids.has(course.id) && !isScheduled(course))
+        .sort((a, b) => a.code.localeCompare(b.code)),
+    [courses, ids],
+  );
+  const scheduledCount = load.count - unscheduled.length;
+
+  /**
+   * Server-rendered cards, keyed by course id. The page maps `ALL_COURSES` in
+   * order, so position lines up with the element.
+   */
   const cards = useMemo(() => {
     const rendered = Children.toArray(children);
-    const every = catalogs.flatMap((entry) => entry.courses);
-    return new Map(every.map((course, index) => [course.id, rendered[index]]));
-  }, [children, catalogs]);
+    return new Map(ALL_COURSES.map((course, index) => [course.id, rendered[index]]));
+  }, [children]);
 
   const byId = useMemo(() => new Map(courses.map((course) => [course.id, course])), [courses]);
+
+  /** No course in this term has a published meeting, so Day cannot filter. */
+  const hasAnySchedule = useMemo(() => courses.some(isScheduled), [courses]);
   const offeredDays = useMemo(
-    () => WEEKDAYS.filter((day) => courses.some((course) => course.meeting.days.includes(day))),
+    () =>
+      WEEKDAYS.filter((day) =>
+        courses.some((course) => meetingsOf(course).some((meeting) => meeting.days.includes(day))),
+      ),
     [courses],
   );
 
-  const matches = useMemo(() => courses.filter((course) => matchesQuery(course, query)), [courses, query]);
+  const matches = useMemo(
+    () => courses.filter((course) => matchesQuery(course, query)),
+    [courses, query],
+  );
+  /* A specific day hides unscheduled courses — they meet on no day at all —
+   * while "Any day" keeps them, because they are still part of the term. */
   const filtered = useMemo(
-    () => matches.filter((course) => dayFilter === 'any' || course.meeting.days.includes(dayFilter)),
+    () =>
+      matches.filter(
+        (course) =>
+          dayFilter === 'any' ||
+          meetingsOf(course).some((meeting) => meeting.days.includes(dayFilter)),
+      ),
     [matches, dayFilter],
   );
   const visible = useMemo(() => {
@@ -111,17 +159,25 @@ export default function CoursePlanner({ catalogs, children }: CoursePlannerProps
     return [...selected].sort((a, b) => {
       if (sortOrder === 'title') return a.title.localeCompare(b.title);
       if (sortOrder === 'units') return b.units - a.units || a.code.localeCompare(b.code);
-      if (sortOrder === 'time') return a.meeting.start - b.meeting.start || a.code.localeCompare(b.code);
+      if (sortOrder === 'time') {
+        /* Unscheduled courses have no start time, so they sort last rather than
+         * jumping to the top as a 0. */
+        const aStart = meetingsOf(a)[0]?.start ?? Number.POSITIVE_INFINITY;
+        const bStart = meetingsOf(b)[0]?.start ?? Number.POSITIVE_INFINITY;
+        return aStart - bStart || a.code.localeCompare(b.code);
+      }
       return a.code.localeCompare(b.code);
     });
   }, [view, filtered, ids, sortOrder]);
 
-  const handleCatalog = (next: TermId) => {
-    setCatalogId(next);
+  const handleTerm = (next: TermId) => {
+    setTermId(next);
     saveTerm(next);
     setQuery('');
     setDayFilter('any');
     setView('all');
+    setCleared(null);
+    setRemoved(null);
   };
 
   const handleClear = () => {
@@ -146,10 +202,7 @@ export default function CoursePlanner({ catalogs, children }: CoursePlannerProps
    * that is in fact saved on the device. */
   const emptyPlan = hydrated && view === 'enrolled' && load.count === 0;
   const noFilterMatches = hydrated && visible.length === 0 && !emptyPlan;
-  const filterSummary = [
-    query.trim() ? `“${query.trim()}”` : null,
-    dayFilter !== 'any' ? dayFilter : null,
-  ]
+  const filterSummary = [query.trim() ? `“${query.trim()}”` : null, dayFilter !== 'any' ? dayFilter : null]
     .filter(Boolean)
     .join(' · ');
 
@@ -190,13 +243,10 @@ export default function CoursePlanner({ catalogs, children }: CoursePlannerProps
           <h1>
             Course <em>load.</em>
           </h1>
-          <p className="intro-copy">
-            Choose the courses you plan to take this semester. Your load is saved on this device, and
-            classes that overlap are flagged as you go.
-          </p>
+          <p className="intro-copy">{term.label} curriculum. Rooms and meeting times to be announced.</p>
           <p className="data-note" role="note">
-            <strong>Sample schedule:</strong> course offerings, sections, rooms, and meeting times are
-            illustrative. Confirm official details with CIT–U before planning your enrolment.
+            Subjects come from the CIT-U BS Computer Engineering curriculum (2018-2019). Rooms and
+            meeting times are placeholders until official schedules are announced.
           </p>
         </section>
 
@@ -213,36 +263,34 @@ export default function CoursePlanner({ catalogs, children }: CoursePlannerProps
               </p>
             </div>
 
-            <p className="catalog-note">{catalog.note}</p>
-
             <div className="tools">
               <SearchField value={query} onChange={setQuery} />
+
               <div className="catalog-controls">
                 <label className="catalog-select">
                   <span>Term</span>
                   <select
-                    value={catalogId}
-                    onChange={(event) => handleCatalog(event.target.value as TermId)}
+                    value={termId}
+                    onChange={(event) => handleTerm(event.target.value as TermId)}
                     aria-label="Choose which term to plan"
                   >
-                    {catalogs.map((entry) => {
-                      const hasSchedule = entry.courses.length > 0;
-                      return (
-                        <option key={entry.id} value={entry.id} disabled={!hasSchedule}>
-                          {hasSchedule ? entry.label : `${entry.label} — ${NO_SCHEDULE_HINT}`}
-                        </option>
-                      );
-                    })}
+                    {TERMS.map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        {entry.label}
+                      </option>
+                    ))}
                   </select>
                 </label>
-                <label className="catalog-select">
+
+                <label className="catalog-select" data-disabled={!hasAnySchedule || undefined}>
                   <span>Day</span>
                   <select
                     value={dayFilter}
+                    disabled={!hasAnySchedule}
                     onChange={(event) => setDayFilter(event.target.value as DayFilter)}
                     aria-label="Filter courses by day"
                   >
-                    <option value="any">Any day</option>
+                    <option value="any">{hasAnySchedule ? 'Any day' : 'No schedules yet'}</option>
                     {offeredDays.map((day) => (
                       <option key={day} value={day}>
                         {day}
@@ -250,6 +298,7 @@ export default function CoursePlanner({ catalogs, children }: CoursePlannerProps
                     ))}
                   </select>
                 </label>
+
                 <label className="catalog-select">
                   <span>Sort</span>
                   <select
@@ -263,17 +312,21 @@ export default function CoursePlanner({ catalogs, children }: CoursePlannerProps
                     <option value="time">Start time</option>
                   </select>
                 </label>
-              </div>
 
-              <div className="segmented" role="group" aria-label="Which courses to show">
-                <button type="button" aria-pressed={view === 'all'} onClick={() => setView('all')}>
-                  {view === 'all' ? <CheckIcon /> : null}
-                  All courses
-                </button>
-                <button type="button" aria-pressed={view === 'enrolled'} onClick={() => setView('enrolled')}>
-                  {view === 'enrolled' ? <CheckIcon /> : null}
-                  In my load <span className="segmented-count">{load.count}</span>
-                </button>
+                <div className="segmented catalog-toggle" role="group" aria-label="Which courses to show">
+                  <button type="button" aria-pressed={view === 'all'} onClick={() => setView('all')}>
+                    {view === 'all' ? <CheckIcon /> : null}
+                    All courses
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={view === 'enrolled'}
+                    onClick={() => setView('enrolled')}
+                  >
+                    {view === 'enrolled' ? <CheckIcon /> : null}
+                    In my load <span className="segmented-count">{load.count}</span>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -320,38 +373,34 @@ export default function CoursePlanner({ catalogs, children }: CoursePlannerProps
             )}
           </section>
 
-          <WeekSchedule week={week} count={load.count} ready={hydrated} />
+          <div className="planner-side">
+            <WeekSchedule
+              week={week}
+              count={load.count}
+              scheduled={scheduledCount}
+              ready={hydrated}
+            />
+            <UnscheduledList courses={unscheduled} />
+          </div>
         </div>
       </div>
 
       <SiteFooter />
 
       {cleared && (
-        <div className="toast" role="status">
-          <p>
-            Removed {cleared.size} {cleared.size === 1 ? 'course' : 'courses'} from your load.
-          </p>
-          <button type="button" className="btn btn-toast" onClick={handleUndoClear} autoFocus>
-            Undo
-          </button>
-          <button type="button" className="btn btn-toast" onClick={() => setCleared(null)}>
-            Dismiss
-          </button>
-        </div>
+        <UndoToast
+          what={`${cleared.size} ${cleared.size === 1 ? 'course' : 'courses'} from your load`}
+          onUndo={handleUndoClear}
+          onDismiss={() => setCleared(null)}
+        />
       )}
 
       {!cleared && removedCourse && (
-        <div className="toast" role="status">
-          <p>
-            Removed {removedCourse.code} · Undo
-          </p>
-          <button type="button" className="btn btn-toast" onClick={handleUndoRemove} autoFocus>
-            Undo
-          </button>
-          <button type="button" className="btn btn-toast" onClick={() => setRemoved(null)}>
-            Dismiss
-          </button>
-        </div>
+        <UndoToast
+          what={removedCourse.code}
+          onUndo={handleUndoRemove}
+          onDismiss={() => setRemoved(null)}
+        />
       )}
     </main>
   );

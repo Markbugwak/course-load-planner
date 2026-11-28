@@ -9,3 +9,6 @@ build/
 *.tsbuildinfo
 playwright.log
 test-results/
+
+# Python bytecode from scripts/build-submission-pdf.py
+__pycache__/

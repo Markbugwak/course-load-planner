@@ -58,7 +58,8 @@
   /* Type */
   --font-sans: 'DM Sans Variable', 'DM Sans', Arial, sans-serif;
   --font-mono: 'DM Mono', ui-monospace, 'SF Mono', Menlo, monospace;
-  /* Lining tabular figures, never a slashed or dotted zero (ES085, 0 / 22). */
+  /* Lining tabular figures, and a plain zero rather than a slashed or dotted
+     one, so "0 / 22" and "GLE603" stay legible in every figure. */
   --mono-features: 'tnum' 1, 'lnum' 1, 'zero' 0;
   --font-serif: 'Playfair Display Variable', Georgia, serif;
 
@@ -74,6 +75,12 @@
 
   --radius: 4px;
   --radius-sm: 3px;
+
+  /* Every interactive control is this tall: search, the three selects, the
+     segmented toggle and every button. One value, one place to change it, and
+     it doubles as the 44px touch-target floor. */
+  --control-h: 44px;
+
   --shell: 1160px;
   --pad-page: clamp(28px, 7vw, 90px);
   --pad-shell: clamp(20px, 4vw, 34px);
@@ -157,6 +164,23 @@ ol {
   outline: none;
   box-shadow: none;
   background-color: transparent;
+}
+
+/* A disabled control still has to be readable: the native grey on a grey
+   background drops well under 4.5:1. These are the same colours the enabled
+   control uses, so the hint stays legible and the only cue lost is the pointer. */
+.catalog-select[data-disabled='true'],
+.catalog-select select:disabled {
+  border-color: var(--line-strong);
+  color: var(--muted);
+  background: var(--paper);
+  cursor: not-allowed;
+}
+
+.catalog-select select:disabled {
+  color: var(--muted);
+  -webkit-text-fill-color: var(--muted);
+  opacity: 1;
 }
 
 .search:focus-within,
@@ -252,7 +276,7 @@ ol {
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: 0 16px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -273,17 +297,8 @@ ol {
   transform: translateY(1px);
 }
 
-.btn-quiet {
-  min-height: 40px;
-  border-color: var(--line-control);
-  color: var(--ink);
-}
-
-.btn-quiet:hover {
-  border-color: var(--ink);
-  background: var(--surface);
-}
-
+/* Outlined: the secondary action. Both "Add to plan" and "Remove" use it, so
+   the pair reads as one family rather than a primary and a destructive action. */
 .btn-outline {
   border-color: var(--brand-border);
   background: var(--surface);
@@ -293,6 +308,19 @@ ol {
 .btn-outline:hover {
   border-color: var(--brand);
   background: var(--brand-tint);
+}
+
+/* A 44px minimum is a touch-target rule, not a visual one: the compact variant
+   keeps the hit area and trims the chrome. */
+.btn-compact {
+  min-height: var(--control-h);
+  padding-inline: 12px;
+  border-color: var(--line-control);
+  color: var(--ink);
+}
+
+.btn-compact:hover {
+  border-color: var(--ink);
 }
 
 .btn-toast {
@@ -332,13 +360,15 @@ ol {
   min-height: 100svh;
 }
 
+/* The hero is sized by its content, not by a viewport minimum, so the call to
+   action sits above the fold at 1440x900 instead of below a fixed 68vh block. */
 .landing {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(240px, 0.85fr);
+  grid-template-columns: minmax(0, 1.3fr) minmax(240px, 1fr);
   align-items: center;
   gap: clamp(28px, 6vw, 72px);
-  min-height: 68vh;
-  min-height: 68svh;
+  min-height: auto;
+  padding-block: clamp(2rem, 6vh, 4rem);
 }
 
 .landing-main {
@@ -351,7 +381,7 @@ ol {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: clamp(44px, 9vh, 80px);
+  margin-bottom: clamp(24px, 5vh, 44px);
   font-size: 15px;
   font-weight: 600;
 }
@@ -365,10 +395,13 @@ ol {
 
 .landing h1,
 .status-page h1 {
-  font-size: clamp(44px, 7.4vw, 96px);
+  /* Two lines on a desktop column: a 96px cap pushed the second line under the
+     fold. `text-wrap: balance` keeps the break even if the copy ever wraps. */
+  font-size: clamp(38px, 5.6vw, 68px);
   font-weight: 500;
-  line-height: 1.02;
-  letter-spacing: -0.05em;
+  line-height: 1.06;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
 }
 
 .landing h1 em,
@@ -471,7 +504,7 @@ ol {
   font-size: 28px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1, 'zero' 0;
+  font-feature-settings: var(--mono-features);
   color: var(--ink);
 }
 
@@ -644,7 +677,7 @@ ol {
   font-size: 22px;
   font-weight: 500;
   font-variant-numeric: lining-nums tabular-nums;
-  font-feature-settings: 'tnum' 1, 'zero' 0;
+  font-feature-settings: var(--mono-features);
   color: var(--ink);
 }
 
@@ -807,15 +840,18 @@ ol {
   letter-spacing: -0.02em;
 }
 
+/* Centred on the cap height rather than on the line box, so the bar does not
+   drift when a heading wraps or when its font size changes. */
 .section-head h2::before {
   content: '';
   position: absolute;
   left: 0;
-  top: 0.18em;
-  bottom: 0.18em;
+  top: 50%;
   width: 4px;
+  height: 1.05em;
   border-radius: 2px;
   background: linear-gradient(180deg, var(--gold) 0%, var(--maroon) 100%);
+  transform: translateY(-50%);
 }
 
 .section-note {
@@ -890,35 +926,29 @@ ol {
 }
 
 .tools {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
+  display: grid;
   gap: var(--space-4);
   margin-bottom: var(--space-5);
 }
 
-/* Which course set is on screen, and how much of it is real. */
-.catalog-note {
-  margin: calc(var(--space-3) * -1) 0 var(--space-4);
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--muted);
-}
-
+/* One row of controls under the search: the term takes the widest column, the
+   day and sort selectors share two equal ones, and the view toggle is pushed to
+   the right edge so it lines up with the search field above it. `minmax(0, …)`
+   on every column is what stops a long option from widening the row. */
 .catalog-controls {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
+  gap: var(--space-4);
 }
 
 .catalog-select {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 46px;
-  min-height: 46px;
+  min-width: 0;
+  height: var(--control-h);
+  min-height: var(--control-h);
   padding: 0 12px;
   border: 1px solid var(--line-control);
   border-radius: var(--radius);
@@ -928,13 +958,9 @@ ol {
 }
 
 .catalog-select select {
+  flex: 1;
+  min-width: 0;
   height: 100%;
-  min-height: 0;
-  min-width: 148px;
-  /* Wide enough for the longest academic term name, but never wide enough to
-     push the controls row off the page. The narrow-screen block below still
-     lets it shrink to its column. */
-  max-width: min(280px, 100%);
   padding: 0 22px 0 0;
   border: 0;
   border-radius: 0;
@@ -954,8 +980,8 @@ ol {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: min(100%, 440px);
-  height: 46px;
+  width: 100%;
+  height: var(--control-h);
   padding: 0 7px 0 13px;
   border: 1px solid var(--line-control);
   border-radius: var(--radius);
@@ -1112,12 +1138,16 @@ ol {
   min-width: 0;
 }
 
+/* Every card is the same shape: header row, title, meta, status, action pinned
+   to the bottom. Equal padding on all four sides — the 3px accent is absolutely
+   positioned, so it never eats into the left padding and make it look tighter
+   than the right. */
 .course-card {
   position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
-  padding: 18px 20px 16px;
+  padding: 15px 20px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
@@ -1138,7 +1168,7 @@ ol {
 /* No transitions until the saved load has been applied (see CourseCard). */
 .course-card[data-live='false'],
 .course-card[data-live='false'] .btn,
-.course-card[data-live='false'] .course-status {
+.course-card[data-live='false'] .course-state {
   transition: none;
 }
 
@@ -1167,42 +1197,56 @@ ol {
   background: var(--alert);
 }
 
+/* Code and unit pill share one baseline, so the pill never floats above the
+   code the way `align-items: flex-start` left it. */
 .course-top {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-4);
 }
 
-.course-name {
-  display: grid;
-  gap: 4px;
-  font-weight: 400;
-}
-
+/* The code stands on its own line with no bullet in front of it: the per-course
+   colour already lives on the card's left border. */
 .course-code {
   font-family: var(--font-mono);
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 500;
   letter-spacing: 0.01em;
-  line-height: 1.15;
+  line-height: 1.2;
   color: var(--brand);
   font-variant-numeric: lining-nums tabular-nums;
-  font-feature-settings: 'tnum' 1, 'zero' 0;
+  font-feature-settings: var(--mono-features);
 }
 
+/* Two lines reserved whether the title needs them or not, so a one-line title
+   cannot make its card shorter than the one beside it. */
 .course-title {
+  height: calc(2 * 1.35em);
+  margin-top: 6px;
   font-size: 16px;
   font-weight: 500;
   line-height: 1.35;
   color: var(--ink);
-  text-wrap: balance;
   overflow-wrap: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.course-options {
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: var(--mono-features);
 }
 
 .course-units {
   flex: none;
-  padding: 4px 10px;
+  padding: 2px 10px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   font-size: 13px;
@@ -1213,18 +1257,21 @@ ol {
 .course-units span {
   font-family: var(--font-mono);
   color: var(--ink);
+  font-feature-settings: var(--mono-features);
 }
 
 .course-meta {
   display: grid;
   gap: 6px;
-  margin-top: var(--space-4);
+  margin-top: var(--space-3);
   font-size: 13.5px;
 }
 
+/* A fixed label column keeps "Where" and "Meets" values on the same left edge
+   across every card, which is what makes a column of cards readable. */
 .course-meta div {
   display: grid;
-  grid-template-columns: 56px 1fr;
+  grid-template-columns: 52px minmax(0, 1fr);
   gap: var(--space-2);
 }
 
@@ -1233,31 +1280,71 @@ ol {
 }
 
 .course-meta dd {
+  min-width: 0;
   font-family: var(--font-mono);
   font-size: 13px;
   color: var(--ink);
   font-variant-numeric: lining-nums tabular-nums;
-  font-feature-settings: 'tnum' 1, 'zero' 0;
+  font-feature-settings: var(--mono-features);
+  overflow-wrap: anywhere;
 }
 
-.course-status {
-  margin-top: var(--space-4);
+/* An unpublished room or time reads as neutral, not as a warning: it is the
+   expected state for the whole curriculum, not a problem with this course. */
+.course-meta dd[data-tba='true'] {
+  color: var(--muted);
+}
+
+.course-where {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.course-where-text {
+  min-width: 0;
+}
+
+.meta-chip {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.course-kind {
+  margin-top: var(--space-2);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.course-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 14px;
   color: var(--muted);
 }
 
-.course-status[data-on='true'] {
+.course-state[data-enrolled='true'] {
   color: var(--brand);
   font-weight: 500;
 }
 
 .plan-units {
-  margin-top: var(--space-3);
   font-family: var(--font-mono);
   font-size: 13px;
   color: var(--muted);
   font-variant-numeric: lining-nums tabular-nums;
-  font-feature-settings: 'tnum' 1, 'zero' 0;
+  font-feature-settings: var(--mono-features);
 }
 
 .course-card ul,
@@ -1297,59 +1384,35 @@ ol {
 }
 
 .card-foot {
+  display: grid;
+  gap: var(--space-3);
+  /* Pins the action to the bottom of the card, so every button in a row of
+     cards lines up regardless of how long the title or meta ran. */
   margin-top: auto;
   padding-top: var(--space-4);
 }
 
-.enroll-add {
-  width: 100%;
-  min-height: 44px;
-  justify-content: space-between;
-  border-color: var(--brand);
-  background: var(--surface);
-  color: var(--brand);
-  text-align: left;
-}
-
-.enroll-add:hover {
-  background: var(--brand-tint);
-}
-
-.enroll-add[data-warn='true'] {
-  border-color: var(--alert);
-  color: var(--alert);
-}
-
-.enroll-add[data-warn='true']:hover {
-  background: var(--alert-tint);
-}
-
-.plan-actions {
+.card-action {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
 }
 
-.plan-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--brand);
+.card-action .btn {
+  flex: 1;
+  justify-content: flex-start;
+  text-align: left;
 }
 
-.enroll-remove {
-  min-width: 44px;
-  min-height: 44px;
-  border-color: var(--brand-border);
-  color: var(--brand);
+/* The "would clash" hint is a preview, not a blocker: the button still adds. */
+.card-action .btn[data-warn='true'] {
+  border-color: var(--alert);
+  color: var(--alert);
 }
 
-.enroll-remove:hover {
-  border-color: var(--brand);
-  background: var(--brand-tint);
+.card-action .btn[data-warn='true']:hover {
+  background: var(--alert-tint);
 }
 
 .empty {
@@ -1443,7 +1506,9 @@ ol {
   --hour: 56px;
   --head: 38px;
   display: grid;
-  grid-template-columns: 56px repeat(5, minmax(0, 1fr));
+  /* `--days` is set by the grid itself, so Saturday is a real column when
+     something is planned for it rather than an overflow column. */
+  grid-template-columns: 56px repeat(var(--days, 5), minmax(0, 1fr));
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
   min-width: 520px;
@@ -1559,16 +1624,16 @@ ol {
   white-space: nowrap;
   color: var(--course-bar, var(--brand));
   font-variant-numeric: lining-nums tabular-nums;
-  font-feature-settings: 'tnum' 1, 'zero' 0;
+  font-feature-settings: var(--mono-features);
 }
 
 .week-block[data-clash='true'] .week-code {
   color: var(--alert);
 }
 
-/* Nothing inside a block is ever cut with an ellipsis. Line 2 is a flex row,
-   so when the lane is too narrow for "TL-405 - CPE 3A" the section simply
-   wraps to a third line instead of being truncated. */
+/* Nothing inside a block is ever cut with an ellipsis. Line 2 wraps, so when
+   the lane is too narrow for "GLE603 - H1" the section simply drops to a third
+   line instead of being truncated. */
 .week-where {
   display: flex;
   flex-wrap: wrap;
@@ -1579,7 +1644,7 @@ ol {
   font-size: 0.72rem;
   line-height: 1.25;
   font-variant-numeric: lining-nums tabular-nums;
-  font-feature-settings: 'tnum' 1, 'zero' 0;
+  font-feature-settings: var(--mono-features);
 }
 
 .week-room,
@@ -1746,7 +1811,7 @@ ol {
   font-family: var(--font-mono);
   font-size: 15px;
   font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1, 'zero' 0;
+  font-feature-settings: var(--mono-features);
   color: var(--gold-bright);
 }
 
@@ -1965,6 +2030,7 @@ ol {
   font-weight: 500;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
+  font-feature-settings: var(--mono-features);
   color: var(--brand);
 }
 
@@ -2054,7 +2120,7 @@ ol {
   white-space: nowrap;
   color: var(--brand);
   font-variant-numeric: lining-nums tabular-nums;
-  font-feature-settings: 'tnum' 1, 'zero' 0;
+  font-feature-settings: var(--mono-features);
 }
 
 .subject-title {
@@ -2071,6 +2137,7 @@ ol {
 .subject-num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  font-feature-settings: var(--mono-features);
   text-align: right;
   color: var(--muted);
   white-space: nowrap;
@@ -2080,6 +2147,7 @@ ol {
   font-family: var(--font-mono);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  font-feature-settings: var(--mono-features);
   text-align: right;
   color: var(--ink);
 }
@@ -2141,7 +2209,7 @@ ol {
 @media (min-width: 1100px) {
   /* The week panel runs full width below the course list. As a side column it
      topped out around 340px, which left day columns too narrow to hold
-     "TL-405 - CPE 3A" on one line and squeezed the hour gutter to 36px, where
+     "GLE603 - H1" on one line and squeezed the hour gutter to 36px, where
      "08:00" lost its leading zero. Full width gives each day ~200px. */
   .planner-body {
     display: grid;
@@ -2154,6 +2222,13 @@ ol {
     display: none;
   }
 
+  .planner-side {
+    display: grid;
+    gap: var(--space-5);
+    align-content: start;
+    min-width: 0;
+  }
+
   .week {
     position: static;
     max-height: none;
@@ -2162,7 +2237,7 @@ ol {
 
   .week-grid {
     --hour: 52px;
-    grid-template-columns: 56px repeat(5, minmax(0, 1fr));
+    grid-template-columns: 56px repeat(var(--days, 5), minmax(0, 1fr));
   }
 }
 
@@ -2171,7 +2246,7 @@ ol {
     display: inline-flex;
   }
 
-  .planner-body[data-panel='courses'] .week {
+  .planner-body[data-panel='courses'] .planner-side {
     display: none;
   }
 
@@ -2336,18 +2411,23 @@ ol {
     font-size: 13px;
   }
 
-  .tools {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .search {
-    width: 100%;
-  }
-
   .catalog-controls {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    /* Term keeps a row of its own; Day and Sort share one. The toggle wraps
+       onto the last row rather than squeezing the selectors. */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .catalog-controls .catalog-select:first-child,
+  .catalog-toggle {
+    grid-column: 1 / -1;
+  }
+
+  .catalog-toggle {
+    justify-self: stretch;
+  }
+
+  .catalog-toggle button {
+    flex: 1;
   }
 
   .catalog-select {
@@ -2948,9 +3028,92 @@ ol {
     border: 1px solid CanvasText;
   }
 
-  .enroll-add,
-  .enroll-remove,
+  .card-action .btn,
   .segmented button[aria-pressed='true'] {
     forced-color-adjust: auto;
   }
+}
+
+/* ==========================================================================
+   Not yet scheduled
+   Planned courses whose meeting times are still unpublished. Their units are
+   already counted, so they are named rather than silently missing.
+   ========================================================================== */
+
+.unscheduled {
+  padding: var(--space-4) var(--space-5);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.unscheduled-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.unscheduled-note {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.unscheduled-list {
+  display: grid;
+  gap: 2px;
+  margin-top: var(--space-3);
+  list-style: none;
+  padding: 0;
+}
+
+.unscheduled-list li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+}
+
+.unscheduled-list li:first-child {
+  border-top: 0;
+}
+
+.unscheduled-code {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--brand);
+  font-feature-settings: var(--mono-features);
+}
+
+.unscheduled-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
+.unscheduled-units {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-feature-settings: var(--mono-features);
+}
+
+/* The hero preview caption: the mini-week is decorative, so this line is what
+   says whether it is showing a plan or an empty timetable. */
+.landing-preview-caption {
+  margin-top: var(--space-3);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* Decorative splash shapes. They carry no text and no subject, so they read as
+   abstract bars rather than as classes: flat, low-contrast, no code. */
+.splash-block[data-decorative='true'] {
+  opacity: 0.5;
+  border-radius: 3px;
 }

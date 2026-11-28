@@ -1,9 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { courses as catalog, STANDARD_LOAD_UNITS, type Course } from '@/data/courses';
-import { useStudyLoad } from '@/lib/enrollment';
-import { buildWeek, courseSwatch, findConflicts, summarize } from '@/lib/schedule';
+import {
+  DEFAULT_TERM_ID,
+  STANDARD_LOAD_UNITS,
+  TERMS,
+  coursesForTerm,
+} from '@/data/curriculum';
+import { useActiveTerm, useStudyLoad } from '@/lib/enrollment';
+import { buildWeek, courseSwatch, findConflicts, isScheduled, summarize } from '@/lib/schedule';
 import { blockBox } from '@/lib/weekblocks';
 import LogoMark from './LogoMark';
 
@@ -11,15 +16,21 @@ import LogoMark from './LogoMark';
  * Branded splash for the first page view of a browser session.
  *
  * The week draws itself: five day columns and a handful of hour rules fade in,
- * then the real saved classes drop in one at a time in day-then-start-time order
- * while the unit counter climbs to the saved total. It hands off to the hero's
- * "Saved load" card with a FLIP transform, so the card appears to travel from the
- * splash into the page rather than being swapped.
+ * then the shapes drop in one at a time while the unit counter climbs to the
+ * saved total. It hands off to the hero's "Saved load" card with a FLIP
+ * transform, so the card appears to travel from the splash into the page rather
+ * than being swapped.
  *
- * Two rules shape the whole component. It never fakes a wait — the clock is
- * clamped to 900ms minimum and 1800ms maximum, and any click, key or touch ends
- * it early. And it never reads storage during render — `useStudyLoad` hydrates in
- * an effect, so server and client markup are identical on the first paint.
+ * Three rules shape the whole component.
+ *
+ * 1. It never invents a schedule. When the saved plan has no announced meeting
+ *    times — which is every subject today — the shapes are decorative bars with
+ *    no text on them: no code, no room, no hour. They are never stored, and the
+ *    counter still ends at the real saved total.
+ * 2. It never fakes a wait. The clock is clamped to 900ms minimum and 1800ms
+ *    maximum, and any click, key or touch ends it early.
+ * 3. It never reads storage during render — `useStudyLoad` hydrates in an
+ *    effect, so server and client markup are identical on the first paint.
  */
 
 const SESSION_KEY = 'clp.splash.v1';
@@ -27,10 +38,10 @@ const SESSION_KEY = 'clp.splash.v1';
 /** Hour rules drawn before any class, and the gap between their fades. */
 const HOUR_RULES = 5;
 const RULE_STAGGER = 40;
-/** Classes drop in one at a time, this far apart. */
+/** Shapes drop in one at a time, this far apart. */
 const BLOCK_STAGGER = 140;
 const BLOCK_DURATION = 280;
-/** Classes wait for the empty week to read before the first one lands. */
+/** Shapes wait for the empty week to read before the first one lands. */
 const BLOCKS_START = 200;
 /** Pause on the finished week so the total is legible before the handoff. */
 const HOLD = 250;
@@ -42,9 +53,24 @@ const REDUCED_HOLD = 600;
 
 const COLUMN_LABELS = ['M', 'T', 'W', 'T', 'F'] as const;
 
+/**
+ * Fixed decorative shapes for a plan with no announced times. Positions and
+ * colours only; no course, no text, nothing that could be mistaken for a real
+ * class or written back to storage.
+ */
+const DECORATIVE: { column: number; top: number; height: number; code: string }[] = [
+  { column: 0, top: 12, height: 26, code: 'MON' },
+  { column: 1, top: 34, height: 34, code: 'TUE' },
+  { column: 2, top: 8, height: 22, code: 'WED' },
+  { column: 3, top: 44, height: 30, code: 'THU' },
+];
+
+const TERM_IDS = TERMS.map((term) => term.id);
+
 interface SplashBlock {
   key: string;
-  courseId: string;
+  /** Real subject code, or null for a decorative shape. */
+  courseId: string | null;
   units: number;
   /** Column index, 0 = Monday. */
   column: number;
@@ -80,33 +106,34 @@ function markSplashSeen(): void {
   }
 }
 
-/**
- * Three classes on three different days, used when there is no saved load yet so
- * a first-time visitor still sees the week build itself.
- */
-function sampleSelection(): Set<string> {
-  const picked = new Set<string>();
-  const usedDays = new Set<string>();
-  for (const course of catalog) {
-    const day = course.meeting.days.find((candidate) => !usedDays.has(candidate));
-    if (!day) continue;
-    usedDays.add(day);
-    picked.add(course.id);
-    if (picked.size === 3) break;
-  }
-  return picked;
+/** Decorative bars, one per weekday column, in the same palette real courses use. */
+function decorativeBlocks(): SplashBlock[] {
+  return DECORATIVE.map((shape, index) => ({
+    key: `deco-${index}`,
+    courseId: null,
+    units: 0,
+    column: shape.column,
+    lane: 0,
+    lanes: 1,
+    top: shape.top,
+    height: shape.height,
+    color: courseSwatch(shape.code).bar,
+    order: index,
+    landsAt: BLOCKS_START + index * BLOCK_STAGGER + BLOCK_DURATION,
+  }));
 }
 
 /** Flatten the real week into drop-ordered blocks positioned by meeting minutes. */
-function toSplashBlocks(pool: Course[], ids: ReadonlySet<string>): SplashBlock[] {
+function toSplashBlocks(termId: string, ids: ReadonlySet<string>): SplashBlock[] {
+  const pool = coursesForTerm(termId);
   const week = buildWeek(pool, ids, findConflicts(pool, ids));
   const columns = week.days.filter((entry) => entry.day !== 'Sat').slice(0, 5);
 
   const blocks: SplashBlock[] = [];
   columns.forEach(({ items }, column) => {
     // layoutDay already sorts by start time, so this walk is day-then-start.
-    for (const { course, lane, lanes } of items) {
-      const box = blockBox(course.meeting, week.start, week.end);
+    for (const { course, meeting, lane, lanes } of items) {
+      const box = blockBox(meeting, week.start, week.end);
       const order = blocks.length;
       blocks.push({
         key: `${course.id}-${column}`,
@@ -127,7 +154,8 @@ function toSplashBlocks(pool: Course[], ids: ReadonlySet<string>): SplashBlock[]
 }
 
 export default function SplashScreen() {
-  const { ids, hydrated } = useStudyLoad();
+  const termId = useActiveTerm(TERM_IDS, DEFAULT_TERM_ID);
+  const { ids, hydrated } = useStudyLoad(termId);
 
   /* Nothing is in the DOM until an effect decides the splash is due, so the
    * server render and the first client render match exactly. */
@@ -144,11 +172,18 @@ export default function SplashScreen() {
    * once, or the counter would overshoot the real total. */
   const blocks = useMemo(() => {
     if (!hydrated) return [];
-    return toSplashBlocks(catalog, ids.size > 0 ? ids : sampleSelection());
-  }, [hydrated, ids]);
+    const planned = coursesForTerm(termId).filter(
+      (course) => ids.has(course.id) && isScheduled(course),
+    );
+    return planned.length > 0 ? toSplashBlocks(termId, ids) : decorativeBlocks();
+  }, [hydrated, ids, termId]);
 
-  const realTotal = useMemo(() => summarize(catalog, ids).units, [ids]);
-  const counting = ids.size > 0;
+  const realTotal = useMemo(
+    () => summarize(coursesForTerm(termId), ids).units,
+    [ids, termId],
+  );
+  /** True when the shapes are real classes, so their units can be summed. */
+  const counting = blocks.some((block) => block.courseId !== null);
 
   const buildEnd =
     blocks.length > 0 ? BLOCKS_START + (blocks.length - 1) * BLOCK_STAGGER + BLOCK_DURATION : 0;
@@ -166,7 +201,7 @@ export default function SplashScreen() {
     const counted = new Set<string>();
     let units = 0;
     for (const block of blocks) {
-      if (block.landsAt <= elapsed && !counted.has(block.courseId)) {
+      if (block.courseId && block.landsAt <= elapsed && !counted.has(block.courseId)) {
         counted.add(block.courseId);
         units += block.units;
       }
@@ -174,7 +209,18 @@ export default function SplashScreen() {
     return units;
   }, [blocks, counting, elapsed]);
 
-  const shownUnits = counting ? Math.min(landedUnits, realTotal) : 0;
+  /**
+   * Where the counter reads. With real classes it is the sum of what has landed;
+   * with decorative shapes there are no units to sum, so it tracks the landing
+   * progress and still finishes on exactly the saved total.
+   */
+  const shownUnits = useMemo(() => {
+    if (counting) return Math.min(landedUnits, realTotal);
+    if (blocks.length === 0) return 0;
+    const landed = blocks.filter((block) => block.landsAt <= elapsed).length;
+    return Math.round((realTotal * landed) / blocks.length);
+  }, [blocks, counting, elapsed, landedUnits, realTotal]);
+
   const percent = Math.min(100, Math.round((shownUnits / STANDARD_LOAD_UNITS) * 100));
 
   /** Fly the mini-week onto the hero card, then drop the overlay. */
@@ -286,14 +332,14 @@ export default function SplashScreen() {
         <div className="splash-card" ref={cardRef}>
           <div className="splash-week">
             <div className="splash-head">
-              {COLUMN_LABELS.map((label) => (
-                <span key={label}>{label}</span>
+              {COLUMN_LABELS.map((label, index) => (
+                <span key={`${label}-${index}`}>{label}</span>
               ))}
             </div>
 
             <div className="splash-track">
               {/* The stagger lives in the JS constants and is handed to the CSS as
-                  a custom property, so the hour rules, the class drops and the
+                  a custom property, so the hour rules, the shape drops and the
                   counter's `landsAt` maths cannot drift apart. */}
               {Array.from({ length: HOUR_RULES }, (_, index) => (
                 <span
@@ -315,6 +361,7 @@ export default function SplashScreen() {
                 <span
                   key={block.key}
                   className="splash-block"
+                  data-decorative={block.courseId === null || undefined}
                   style={
                     {
                       '--column': block.column,

@@ -1,18 +1,25 @@
 'use client';
 
 import Link from 'next/link';
-import { courses } from '@/data/courses';
-import { useStudyLoad } from '@/lib/enrollment';
+import { DEFAULT_TERM_ID, TERMS, coursesForTerm } from '@/data/curriculum';
+import { useActiveTerm, useStudyLoad } from '@/lib/enrollment';
 import { summarize } from '@/lib/schedule';
 import { ArrowIcon } from './Icons';
+
+const TERM_IDS = TERMS.map((term) => term.id);
 
 /**
  * The landing call to action knows whether you already have a load, so a return
  * visit is one click rather than a rebuild from memory.
+ *
+ * The total is for the term you last planned, read in an effect rather than
+ * during render — the server has no storage, and reading it while rendering
+ * would desync hydration.
  */
 export default function PlannerLink() {
-  const { ids } = useStudyLoad();
-  const load = summarize(courses, ids);
+  const termId = useActiveTerm(TERM_IDS, DEFAULT_TERM_ID);
+  const { ids } = useStudyLoad(termId);
+  const load = summarize(coursesForTerm(termId), ids);
 
   if (load.count === 0) {
     return (

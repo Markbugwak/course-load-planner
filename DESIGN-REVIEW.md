@@ -203,14 +203,17 @@ rebuild.
   tool. `next/font/google` fixes all of it (self-hosted, preloaded, automatic fallback metrics,
   no layout shift). Trim to the weights actually used.
 - **Data and types duplicated.** `Course` is declared in `CoursePlanner.tsx` and re-implied by
-  the literals in `courses/page.tsx`. Move to `src/data/courses.ts` and export one `Course`.
+  the literals in `courses/page.tsx`. Export one `Course` from a single data module.
 - **No `engines` field**, and `next: "^15.3.0"` resolved to **15.5.29** on install (your lockfile
   also drifts on `libc` metadata between npm majors). Pin and declare Node.
 - **Raw `<a href="/">`** for the wordmark instead of `next/link` → full reload, and it silently
   wipes the enrolments. The one link you didn't use `Link` for is the one where it hurts.
 - **`useMemo` over a 4-item `.filter`** is noise. Harmless, but it signals cargo-culting.
-- **Course-code inconsistency worth double-checking:** `CPEPE361` next to `CPE363` / `CPE463` /
-  `ES085`. If that's not exactly what the lab slide says, it reads as a typo and costs trust.
+- **Course codes must come from the university, not from a slide.** `CPEPE361` next to `CPE363`
+  reads like a typo, and a code that is not on the curriculum sheet costs trust the moment a
+  student checks. *Resolved: every subject now comes from `src/data/curriculum.ts`, the official
+  AY 2018-2019 BS CPE sheet, and `npm run check` asserts the codes, titles and per-term totals
+  against it.*
 
 ---
 

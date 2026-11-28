@@ -19,26 +19,30 @@ asserted against the total printed on the university's curriculum sheet by
 `npm run check`, so a transcription slip fails the test run instead of reaching
 the page.
 
-The curriculum sheet publishes no meeting times, rooms or sections. Anywhere
-this planner shows those — the weekly timetable, clash detection, the card
-metadata — they are still illustrative placeholders, invented to make the
-schedule features demonstrable. Confirm current offerings and the live timetable
-with the university before relying on a plan for enrolment.
+The curriculum sheet publishes no meeting times, rooms or sections, so **the
+planner invents none either**. Every subject in `src/data/curriculum.ts` carries
+`room: null`, `section: null` and `meetings: null`, and the UI prints the
+placeholders from the same file wherever a real value would go:
 
-The planner catalog (`src/data/courses.ts`) is a sample load used to demonstrate
-clashes, 08:00 classes, and reaching the 22-unit standard. Meeting times, rooms and
-sections are illustrative. Codes and titles follow the official sheet where they
-exist:
-
-| Planner catalog | Official sheet | Note |
+| Where | Until a schedule exists | Once it does |
 | --- | --- | --- |
-| `CPE361` Software Development 1, 3 units | `CPE361` Logic Circuits and Design (4 units); Software Development 1 is `CPEPE361/SD` | Planner uses `CPE361` so the code is not a doubled `CPEPE` prefix |
-| `CPE363` Software Design, 3 units | `CPE363` Software Design, 3 lec + 1 lab = **4 units** | Title matches; the sheet is worth one unit more |
-| `CPE463` Computer Architecture, 4 units | `CPE463` Computer Architecture and Organization, 4 units | Short official title |
-| `ES085` Computer Programming 2, 2 units | — | **Not in the 2018–2019 curriculum** |
-| `CPE330`, `CPE331`, `CPE461` | Same codes on the sheet | Extra sample meetings so overload and a second clash are demonstrable |
+| Where | `GLE--- - H-` plus a `TBA` chip | `GLE603 - H1` |
+| Meets | `TBA` | `Mon · Wed 09:00-10:30` |
+| Week grid | "Times for these courses are still to be announced." | Positioned blocks |
 
-`npm run check` pins the official sheet totals and the planner catalog separately.
+An unscheduled subject is still a real part of a plan: it can be added, its
+units count towards the total, and it is listed under the grid as *Not yet
+scheduled*. It is simply not drawn on the timetable and is skipped by clash
+detection, because there is no time for it to collide in. Confirm current
+offerings and the live timetable with the university before relying on a plan
+for enrolment.
+
+There is no second dataset. `src/data/courses.ts` and its sample schedule are
+gone; the planner, the curriculum page and the tests all read the one file.
+`npm run check` pins the official sheet totals, asserts that no shipped course
+carries a room, a section or a meeting time, and asserts that the codes the
+sheet actually prints are the codes the planner shows — `CPE361` is Logic
+Circuits and Design and `CPEPE361` is Track Course 1.
 
 ## Run it
 
@@ -66,19 +70,17 @@ or newer. `package.json` declares this in `engines`. Browser tests require Playw
 - **Official curriculum.** `/curriculum` lists all 69 subjects by year and
   semester with lecture and laboratory units, prerequisites and co-requisites,
   per-term totals, and the elective track options.
-- **Academic term selector.** A *Term* control lists real term names — *1st
-  Semester · AY 2026-2027*, *2nd Semester · AY 2026-2027*, *Summer · AY
-  2026-2027*, *3rd Year · 1st Semester · AY 2026-2027* — all driven by the single
-  `ACADEMIC_TERMS` list in `src/data/courses.ts`, so the selector can never drift
-  from the calendar. Two terms carry a schedule; the rest stay visible but
-  disabled and read "No sample schedule yet". The choice is saved beside the
-  load, so a return visit resumes on the same term. 1st Semester holds the sample
-  schedule (22 units, exactly the standard) and 3rd Year · 1st Semester holds
-  eight real subjects worth 24 units, which is what makes the *over* state
-  reachable. The latter's codes, titles and units come from the curriculum sheet
-  and are cross-checked against `src/data/curriculum.ts`; its meeting times and
-  rooms are invented, and include two deliberate overlaps so clash detection has
-  something to find.
+- **Academic term selector.** A *Term* control lists the ten terms in
+  curriculum order — *1st Year · 1st Semester* through *4th Year · 2nd
+  Semester*, plus the two summer terms — all driven by the single `TERMS` list
+  in `src/data/curriculum.ts`, so the selector can never drift from the
+  curriculum. Every term is enabled, because every term has subjects; none of
+  them has a published schedule yet, so the *Day* filter is disabled and reads
+  "No schedules yet". The choice is saved, so a return visit resumes on the same
+  term, and **each term keeps its own plan** under `clp:load:<termId>`. A plan
+  saved by an older single-key build is migrated into the open term once and the
+  old key deleted. Seven of the ten terms exceed 22 units on their own, which is
+  why going over the standard is a calm warning rather than an error.
 - **Course list.** Each card shows code, title, units, meeting days and time, room and section.
 - **Add and remove.** Each card toggles independently between **Add to plan** and **In your plan**
   with a secondary **Remove**. Units added to the plan show as a plain `+3 units` label. Buttons
@@ -241,17 +243,16 @@ reads `BASE_PATH` and only applies it when it is set, so local development is un
 
 | Requirement | Where |
 | --- | --- |
-| Four unique course objects | `src/data/courses.ts`: `c1`–`c4`, matching the final lab slide |
-| Four cards on load | The lab set is `catalogs[0]`, so only those four mount; the term's subjects are absent from the server HTML |
+| Four unique course objects | `src/data/curriculum.ts`: the ten terms of the official AY 2018–2019 BS CPE sheet, 69 subjects — far more than four, and every one real |
+| Four cards on load | The planner opens on *1st Year · 1st Semester*, whose ten subjects are the only ones mounted; the other 59 are in the page's element list but not rendered |
 | Server Component page | `src/app/courses/page.tsx`, no `'use client'` directive |
-| Rendered with `.map()` and stable keys | `src/app/courses/page.tsx`, `key={course.id}` |
-| Props passed per card | `code`, `title`, `units` (plus `id`, `section`, `meeting`) |
+| Rendered with `.map()` and stable keys | `src/app/courses/page.tsx`, `ALL_COURSES.map(...)`, `key={course.id}` |
+| Props passed per card | `code`, `title`, `units` (plus `id`, `lecUnits`, `labUnits`, `room`, `section`, `meetings`, `electiveOptions`, `termId`) |
 | Typed props | `CourseCardProps`, `CoursePlannerProps`; `strict: true` in `tsconfig.json` |
 | Client Component | `CourseCard` is `'use client'`; the page is not |
 | Independent `useState` per card | `CourseCard`: `useState(false)`, one per card, no shared boolean |
-| Ternary label | `enrolled ? 'Enrolled (Click to Drop)' : 'Enroll Now'` |
-| Bonus *Active Load* badge | `CourseCard`: `{enrolled && <span className="active-load-badge">}`, extended with the unit count |
-| Personal feature | Search (code, title, room, day), plus persistence, unit total, clash detection, weekly view |
+| Ternary label | `CourseCard`: `!enrolled ? <button>Add to plan</button> : <button>Remove</button>`, with `In your plan` / `Available` above it |
+| Personal feature | Per-term saved plans, search (code, title, room, day, `TBA`), unit total against the 22-unit standard, clash detection, weekly timetable, undo |
 | Responsive phone + desktop | Breakpoints at 420 / 760 / 900 / 1100px |
 | Deployment | Static export to GitHub Pages via `.github/workflows/deploy.yml` |
 
@@ -274,8 +275,9 @@ modified after unzipping on Windows, that is CRLF versus LF, not a content chang
 
 ## Data
 
-Course codes and units follow the sample set in the final Next.js lab deck. Section, room and
-meeting times are illustrative placeholders, not the real CIT–U offering, but they make the schedule
-features demonstrable. The standard load is set to 22 units in `src/data/courses.ts`
-(`STANDARD_LOAD_UNITS`); every "x / 22 units" figure, the meter fill and the "units left" count
+Course codes, titles and units are the official CIT–U BS Computer Engineering curriculum, AY
+2018–2019, transcribed once into `src/data/curriculum.ts`. Sections, rooms and meeting times are
+not published on that sheet, so no subject carries any — the planner prints `TBA`, `GLE---` and
+`H-` from the same file instead of a plausible-looking guess. The standard load is set to 22 units
+there too (`STANDARD_LOAD_UNITS`); every "x / 22 units" figure, the meter fill and the "units left" count
 derive from that one constant.

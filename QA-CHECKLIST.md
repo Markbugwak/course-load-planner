@@ -11,16 +11,18 @@ Use this checklist before presenting or releasing the Course Load Planner. Autom
 ## Desktop (Chrome/Edge)
 - [ ] Landing page and course-planner route load without console errors.
 - [ ] Add and remove each course; summary count and unit total update correctly.
-- [ ] Select overlapping courses (CPE361 + CPE363); conflict details, course cards, and timetable agree.
-- [ ] Hover/focus Add to plan on CPE363 while CPE361 is in the plan; "Would clash" preview appears and adding is still allowed.
+- [ ] Switch through all ten terms; each keeps its own plan and unit total, and both survive a refresh.
+- [ ] Add a scheduled and an unscheduled course; neither throws, and the unscheduled one still counts units.
+- [ ] Overlapping courses agree across all four surfaces: the card line, the load-bar badge, the hatched week blocks and the "Would clash" preview.
 - [ ] Back-to-back classes are not incorrectly marked as clashes.
-- [ ] Search by code, title, section, room, and day; Clear filters restores results.
+- [ ] Search by code, title and `TBA`/`GLE`; Clear filters restores results.
+- [ ] Day filter is disabled with "No schedules yet" while no subject has a published time; "Start time" sort puts unscheduled last.
 - [ ] Toggle All courses / In my load; empty states provide useful next steps.
 - [ ] Remove one course, press Undo within 5 seconds; the course returns.
 - [ ] Clear load, Undo, and Dismiss; verify the restored selection and totals.
 - [ ] Refresh and revisit; saved load persists.
-- [ ] Add ES085 (08:00); the week grid includes 08:00.
-- [ ] Add the full catalog (22 units); bar says "4 units over the standard load".
+- [ ] With no schedules published, the grid reads "Times for these courses are still to be announced." and the planned subjects are listed under it.
+- [ ] Add a whole term that exceeds 22 units (1st Year 1st Semester is 25); the bar says "3 units over the standard 22-unit load" in a calm tone.
 - [ ] Keyboard-only: skip link, navigation, search, toggles, add/remove, clear/undo; visible focus.
 - [ ] No horizontal overflow at 1440px, 1280px, 1024px, 768px, and 375px viewport widths.
 
@@ -38,13 +40,13 @@ Use this checklist before presenting or releasing the Course Load Planner. Autom
 - [ ] Contrast-check any newly changed color or component.
 
 ## Data / expectations
-- [ ] Confirm illustrative course offerings, rooms, sections and times are clearly identified as sample data.
+- [ ] Confirm no invented room, section or meeting time appears anywhere: cards print `TBA` / `GLE--- - H-`, and the disclaimer names the curriculum source.
 - [ ] Confirm the standard unit-load setting matches the assignment requirements.
 
 ## Performance review
 - [ ] Verify search and view toggles do not trigger unnecessary schedule/conflict recomputation (memoized derived state).
 - [ ] Run the synthetic 1,000-course search-resilience checks (`npm run check`).
-- [ ] Check browser responsiveness with a larger course catalog before release; this sample dataset is small.
+- [ ] Check browser responsiveness with the full 69-subject curriculum before release.
 - [ ] Measure real interaction responsiveness in the target browser; automated synthetic checks are not a substitute for profiling.
 
 ## Security and repository hygiene
