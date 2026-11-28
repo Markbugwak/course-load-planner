@@ -1,0 +1,220 @@
+/**
+ * Logic checks for the planner's two pure modules: schedule math and the
+ * persisted study load. No test framework, no browser — the modules are
+ * imported directly and run against a fake localStorage.
+ *
+ *   npm run check
+ */
+
+const storage = new Map();
+
+globalThis.window = {
+  localStorage: {
+    getItem: (key) => (storage.has(key) ? storage.get(key) : null),
+    setItem: (key, value) => storage.set(key, String(value)),
+    removeItem: (key) => storage.delete(key),
+  },
+};
+
+const schedule = await import('../src/lib/schedule.ts');
+const { matchesQuery } = await import('../src/lib/search.ts');
+const { courses, STANDARD_LOAD_UNITS } = await import('../src/data/courses.ts');
+
+let passed = 0;
+let failed = 0;
+
+function check(name, actual, expected) {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected);
+  if (ok) passed += 1;
+  else failed += 1;
+  const detail = ok ? '' : `  got ${JSON.stringify(actual)}, want ${JSON.stringify(expected)}`;
+  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail}`);
+}
+
+const [c1, c2, c3, c4] = courses;
+
+// --- time formatting -------------------------------------------------------
+check('formatTime 540 is 09:00', schedule.formatTime(540), '09:00');
+check('formatTime 870 is 14:30', schedule.formatTime(870), '14:30');
+check('formatTime 480 is 08:00', schedule.formatTime(480), '08:00');
+check('formatMeeting', schedule.formatMeeting(c1.meeting), 'Mon · Wed 09:00–10:30');
+
+// --- overlap rules ---------------------------------------------------------
+check('partial overlap on a shared day is a clash', schedule.meetingsOverlap(c1.meeting, c2.meeting), true);
+check('no shared day is not a clash', schedule.meetingsOverlap(c1.meeting, c3.meeting), false);
+check('shared day but far apart is not a clash', schedule.meetingsOverlap(c3.meeting, c4.meeting), false);
+check(
+  'back-to-back classes are not a clash',
+  schedule.meetingsOverlap(
+    { days: ['Mon'], start: 540, end: 600, room: 'A' },
+    { days: ['Mon'], start: 600, end: 660, room: 'B' },
+  ),
+  false,
+);
+
+// --- conflicts among selected courses --------------------------------------
+check('empty selection has no conflicts', schedule.findConflicts(courses, new Set()).size, 0);
+check('one selected course has no conflicts', schedule.findConflicts(courses, new Set(['c1'])).size, 0);
+
+const pair = schedule.findConflicts(courses, new Set(['c1', 'c2']));
+check('a clashing pair is reported from both sides', [pair.get('c1')?.[0]?.code, pair.get('c2')?.[0]?.code], [
+  'CPE363',
+  'CPEPE361',
+]);
+check('a clashing pair counts once', schedule.countClashes(pair), 1);
+
+const allFour = schedule.findConflicts(courses, new Set(['c1', 'c2', 'c3', 'c4']));
+check('unselected courses never produce conflicts', schedule.countClashes(allFour), 1);
+
+// --- unit totals -----------------------------------------------------------
+check('empty load', schedule.summarize(courses, new Set()), { count: 0, units: 0 });
+check('two courses total 7 units', schedule.summarize(courses, new Set(['c1', 'c4'])), { count: 2, units: 7 });
+check(
+  'all four courses total 12 units',
+  schedule.summarize(courses, new Set(['c1', 'c2', 'c3', 'c4'])),
+  { count: 4, units: 12 },
+);
+check('standard load is 18 units', STANDARD_LOAD_UNITS, 18);
+
+// --- overlap detail --------------------------------------------------------
+check('overlapOf reports the shared days and window', schedule.overlapOf(c1.meeting, c2.meeting), {
+  days: ['Mon', 'Wed'],
+  start: 600,
+  end: 630,
+});
+check('overlapOf is null when days differ', schedule.overlapOf(c1.meeting, c3.meeting), null);
+check(
+  'overlapOf is null for back-to-back classes',
+  schedule.overlapOf(
+    { days: ['Fri'], start: 540, end: 600, room: 'A' },
+    { days: ['Fri'], start: 600, end: 660, room: 'B' },
+  ),
+  null,
+);
+check(
+  'overlapOf only lists the days both classes share',
+  schedule.overlapOf(
+    { days: ['Mon', 'Tue'], start: 540, end: 600, room: 'A' },
+    { days: ['Tue', 'Thu'], start: 570, end: 630, room: 'B' },
+  ),
+  { days: ['Tue'], start: 570, end: 600 },
+);
+
+const everything = new Set(['c1', 'c2', 'c3', 'c4']);
+const clashList = schedule.listClashes(courses, everything);
+check('listClashes finds each pair once', clashList.length, 1);
+check('listClashes names both courses', [clashList[0].a.code, clashList[0].b.code], ['CPEPE361', 'CPE363']);
+check('listClashes ignores courses that are not selected', schedule.listClashes(courses, new Set(['c1'])).length, 0);
+
+// --- load status -----------------------------------------------------------
+check('no units is empty', schedule.loadStatus(0, 18), { level: 'empty', remaining: 18 });
+check('below the standard is under', schedule.loadStatus(10, 18), { level: 'under', remaining: 8 });
+check('exactly the standard is full', schedule.loadStatus(18, 18), { level: 'full', remaining: 0 });
+check('above the standard is over', schedule.loadStatus(21, 18), { level: 'over', remaining: -3 });
+
+// --- week layout -----------------------------------------------------------
+const emptyWeek = schedule.buildWeek(courses, new Set(), new Map());
+check('empty week shows Monday to Friday', emptyWeek.days.map((d) => d.day), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
+check('empty week has a default time range', [emptyWeek.start, emptyWeek.end], [480, 1020]);
+check('empty week has no classes', emptyWeek.days.every((d) => d.items.length === 0), true);
+
+const pairSet = new Set(['c1', 'c2']);
+const clashWeek = schedule.buildWeek(courses, pairSet, schedule.findConflicts(courses, pairSet));
+const monday = clashWeek.days[0].items;
+check('clashing classes share a day side by side', monday.map((i) => [i.course.code, i.lane, i.lanes]), [
+  ['CPEPE361', 0, 2],
+  ['CPE363', 1, 2],
+]);
+check('clashing classes are flagged', monday.every((i) => i.clash), true);
+check('week range is trimmed to the classes, with a minimum span', [clashWeek.start, clashWeek.end], [540, 900]);
+check('days without classes are empty', clashWeek.days[1].items.length, 0);
+
+const fullWeek = schedule.buildWeek(courses, everything, schedule.findConflicts(courses, everything));
+const tuesday = fullWeek.days[1].items;
+check('separate classes on one day each get the full width', tuesday.map((i) => [i.lane, i.lanes]), [
+  [0, 1],
+  [0, 1],
+]);
+check('only the clashing pair is flagged', tuesday.some((i) => i.clash), false);
+
+const saturdayCourse = {
+  id: 'sat',
+  code: 'TEST100',
+  title: 'Saturday class',
+  units: 1,
+  section: 'X',
+  meeting: { days: ['Sat'], start: 600, end: 660, room: 'R' },
+};
+const withSaturday = schedule.buildWeek([...courses, saturdayCourse], new Set(['sat']), new Map());
+check('Saturday appears only when a selected class meets then', withSaturday.days.length, 6);
+
+const chain = [
+  { ...saturdayCourse, id: 'x', meeting: { days: ['Mon'], start: 540, end: 600, room: 'A' } },
+  { ...saturdayCourse, id: 'y', meeting: { days: ['Mon'], start: 570, end: 660, room: 'B' } },
+  { ...saturdayCourse, id: 'z', meeting: { days: ['Mon'], start: 600, end: 690, room: 'C' } },
+];
+const chainSet = new Set(['x', 'y', 'z']);
+const chainWeek = schedule.buildWeek(chain, chainSet, schedule.findConflicts(chain, chainSet));
+check('a class that starts as another ends can reuse its lane', chainWeek.days[0].items.map((i) => [i.course.id, i.lane, i.lanes]), [
+  ['x', 0, 2],
+  ['y', 1, 2],
+  ['z', 0, 2],
+]);
+
+// --- search ----------------------------------------------------------------
+const ids = (query) => courses.filter((c) => matchesQuery(c, query)).map((c) => c.id);
+check('empty search matches everything', ids(''), ['c1', 'c2', 'c3', 'c4']);
+check('whitespace-only search matches everything', ids('   '), ['c1', 'c2', 'c3', 'c4']);
+check('search is case-insensitive on title', ids('SOFTWARE'), ['c1', 'c2']);
+check('a code typed with a space still matches', ids('cpe 363'), ['c2']);
+check('search by room', ids('tl-402'), ['c1']);
+check('search by meeting day', ids('thu'), ['c3', 'c4']);
+check('every word must match', ids('arch thu'), ['c4']);
+check('no match returns nothing', ids('zzz'), []);
+
+// --- persisted load --------------------------------------------------------
+const load = await import('../src/lib/enrollment.ts');
+
+check('server revision starts at 0', load.getRevision(), 0);
+check('nothing selected before hydration', load.getSelected().size, 0);
+
+storage.set('clp.study-load.v1', JSON.stringify(['c1', 'c3']));
+load.hydrate();
+check('hydrate restores saved ids', [...load.getSelected()].sort(), ['c1', 'c3']);
+check('hydrate announces itself once', load.getRevision(), 1);
+
+load.hydrate();
+check('hydrate is idempotent', load.getRevision(), 1);
+
+load.setCourse('c2', true);
+check('enrolling persists immediately', JSON.parse(storage.get('clp.study-load.v1')).sort(), ['c1', 'c2', 'c3']);
+
+load.setCourse('c2', true);
+check('enrolling twice is a no-op', load.getRevision(), 2);
+
+load.setCourse('c1', false);
+check('dropping persists immediately', JSON.parse(storage.get('clp.study-load.v1')).sort(), ['c2', 'c3']);
+
+load.clearLoad();
+check('clear empties the saved load', JSON.parse(storage.get('clp.study-load.v1')), []);
+check('clear leaves nothing selected', load.getSelected().size, 0);
+
+const revisionAfterClear = load.getRevision();
+load.clearLoad();
+check('clearing an empty load is a no-op', load.getRevision(), revisionAfterClear);
+
+load.setCourse('c4', true);
+load.restoreLoad(new Set(['c1', 'c4']));
+check('restoreLoad merges with courses enrolled since', [...load.getSelected()].sort(), ['c1', 'c4']);
+const revisionBeforeRestore = load.getRevision();
+load.restoreLoad(new Set(['c1']));
+check('restoring courses already enrolled is a no-op', load.getRevision(), revisionBeforeRestore);
+check('restore persists immediately', JSON.parse(storage.get('clp.study-load.v1')).sort(), ['c1', 'c4']);
+
+storage.set('clp.study-load.v1', '{not json');
+const fresh = await import('../src/lib/enrollment.ts?corrupt');
+fresh.hydrate();
+check('corrupt storage falls back to an empty load', fresh.getSelected().size, 0);
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);

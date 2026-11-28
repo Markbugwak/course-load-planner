@@ -1,0 +1,1470 @@
+/* ==========================================================================
+   Course Load Planner — design tokens
+   Fonts are self-hosted and imported in src/app/layout.tsx.
+   ========================================================================== */
+
+:root {
+  /* Colour. Every text/background pair below meets WCAG AA (4.5:1) or better:
+     muted is 5.14:1 on paper and 5.63:1 on white. */
+  --ink: #202a26;
+  --muted: #5f6a64;
+  --paper: #f5f5f0;
+  --surface: #ffffff;
+  --surface-selected: #fbfdfb;
+  --line: #dce1da;
+  --line-strong: #b9c3bb;
+  --line-control: #818c85; /* 3.49:1 on white, 3.19:1 on paper: form-control edges (WCAG 1.4.11) */
+  --green: #174c3d;
+  --green-hover: #0e382c;
+  --green-border: #7fa694;
+  --green-dot: #27805d;
+  --mint: #e3eee7;
+  --rust: #8a3f1d; /* 6.83:1 on paper, 7.47:1 on white */
+  --rust-tint: #f7ede7;
+  --rust-line: #d9b3a1;
+
+  /* Type */
+  --font-sans: 'DM Sans Variable', 'DM Sans', Arial, sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-serif: 'Playfair Display Variable', Georgia, serif;
+
+  /* Space */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --radius: 4px;
+  --radius-sm: 3px;
+  --shell: 1160px;
+  --pad-page: clamp(28px, 7vw, 90px);
+  --pad-shell: clamp(20px, 4vw, 34px);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* ==========================================================================
+   Base
+   ========================================================================== */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+  /* Anchored sections stop below the sticky load bar. */
+  scroll-padding-top: 88px;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+::selection {
+  background: var(--mint);
+  color: var(--green);
+}
+
+/* One focus treatment for the whole app, in the brand colour rather than the
+   browser default, so it is never mistaken for a rendering artefact. */
+:where(a, button, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+[tabindex='-1']:focus {
+  outline: none;
+}
+
+/* ==========================================================================
+   Utilities
+   ========================================================================== */
+
+.shell {
+  width: 100%;
+  max-width: var(--shell);
+  margin-inline: auto;
+  padding-inline: var(--pad-shell);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 50;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--green);
+  color: #fff;
+  font-size: 14px;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.eyebrow {
+  margin: 0 0 var(--space-5);
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* Buttons: one base, a few variants. Every button is at least 40px tall. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.12s ease;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-quiet {
+  min-height: 40px;
+  border-color: var(--line-control);
+  color: var(--ink);
+}
+
+.btn-quiet:hover {
+  border-color: var(--ink);
+  background: var(--surface);
+}
+
+.btn-outline {
+  border-color: var(--green-border);
+  background: var(--surface);
+  color: var(--green);
+}
+
+.btn-outline:hover {
+  border-color: var(--green);
+  background: var(--mint);
+}
+
+.btn-toast {
+  min-height: 40px;
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #fff;
+}
+
+.btn-toast:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: #fff;
+}
+
+.btn-toast:focus-visible {
+  outline-color: #fff;
+}
+
+/* ==========================================================================
+   Landing and status pages
+   ========================================================================== */
+
+.landing,
+.status-page {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding-top: var(--pad-page);
+  padding-inline: var(--pad-page);
+  padding-bottom: clamp(88px, 12vw, 140px);
+}
+
+/* Decorative arc. A single hairline, no gradient, no glow. */
+.landing::after {
+  content: '';
+  position: absolute;
+  top: 10vh;
+  right: -15vw;
+  width: 48vw;
+  height: 48vw;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.landing-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: clamp(44px, 9vh, 80px);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.landing h1,
+.status-page h1 {
+  font-size: clamp(44px, 7.4vw, 96px);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.05em;
+}
+
+.landing h1 em,
+.status-page h1 em,
+.intro h1 em {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  color: var(--green);
+}
+
+.landing-copy,
+.status-page p {
+  max-width: 46ch;
+  margin: var(--space-5) 0 var(--space-6);
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.primary-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 52px;
+  padding: 15px 20px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--green);
+  color: #fff;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    transform 0.12s ease;
+}
+
+.primary-link:hover {
+  background: var(--green-hover);
+}
+
+.primary-link:active {
+  transform: translateY(1px);
+}
+
+.primary-link-icon {
+  flex: none;
+  opacity: 0.9;
+}
+
+.primary-link-meta {
+  padding-left: 18px;
+  border-left: 1px solid rgba(255, 255, 255, 0.35);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.landing-foot {
+  position: absolute;
+  bottom: clamp(20px, 4vw, 36px);
+  left: var(--pad-page);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ==========================================================================
+   Masthead
+   ========================================================================== */
+
+.nav-band {
+  border-bottom: 1px solid var(--line);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 68px;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+}
+
+.wordmark-mark {
+  padding: 4px 7px;
+  border: 1px solid var(--green);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--green);
+}
+
+.nav nav {
+  display: flex;
+  gap: var(--space-5);
+}
+
+.nav nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 5px;
+  transition:
+    color 0.18s ease,
+    text-decoration-color 0.18s ease;
+}
+
+.nav nav a:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+
+/* ==========================================================================
+   Study load bar: the persistent answer to "what have I picked?"
+   ========================================================================== */
+
+.load-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+
+.load-bar-inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: 60px;
+  padding-block: 8px;
+}
+
+.load-figures {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  white-space: nowrap;
+}
+
+.load-total {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.load-total[data-level='over'],
+.load-message[data-level='over'] {
+  color: var(--rust);
+}
+
+.load-of {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.load-count {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.load-message {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.load-message svg {
+  flex: none;
+}
+
+.load-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+
+.load-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--rust-line);
+  border-radius: var(--radius-sm);
+  background: var(--rust-tint);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--rust);
+  white-space: nowrap;
+  transition: border-color 0.18s ease;
+}
+
+.load-flag:hover {
+  border-color: var(--rust);
+}
+
+.load-meter {
+  height: 3px;
+  background: var(--line);
+}
+
+.load-meter span {
+  display: block;
+  height: 100%;
+  width: var(--load, 0%);
+  background: var(--green);
+  transition:
+    width 0.45s var(--ease),
+    background-color 0.25s ease;
+}
+
+.load-meter[data-level='over'] span {
+  background: var(--rust);
+}
+
+/* ==========================================================================
+   Intro
+   ========================================================================== */
+
+.intro {
+  padding: var(--space-7) 0 var(--space-5);
+}
+
+.intro h1 {
+  font-size: clamp(44px, 6vw, 68px);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.05em;
+}
+
+.intro-copy {
+  max-width: 54ch;
+  margin-top: var(--space-4);
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+/* ==========================================================================
+   Sections
+   ========================================================================== */
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.section-head h2 {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.section-note {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* Clash notice: plain language, one calm panel, one action per course. */
+.notice {
+  margin-bottom: var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--rust-line);
+  border-left: 3px solid var(--rust);
+  border-radius: var(--radius);
+  background: var(--rust-tint);
+  color: var(--ink);
+  animation: rise 0.28s var(--ease);
+}
+
+.notice h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--rust);
+}
+
+.notice-list {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.notice-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.notice-list p {
+  max-width: 62ch;
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.notice-list strong {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.notice-actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+/* ==========================================================================
+   Catalogue: search, view toggle, cards
+   ========================================================================== */
+
+.catalog {
+  scroll-margin-top: 80px;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 440px);
+  height: 46px;
+  padding: 0 7px 0 13px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition: border-color 0.18s ease;
+}
+
+.search:hover {
+  border-color: var(--muted);
+}
+
+/* The field's focus ring lives on the wrapper so it surrounds the control,
+   which is the only visible indication of a focused search box. */
+.search:focus-within {
+  border-color: var(--green);
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+
+.search-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.search input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* Safari adds its own clear affordance; we ship ours. */
+.search input::-webkit-search-cancel-button,
+.search input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.search-clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.search-clear:hover {
+  background: var(--mint);
+  color: var(--green);
+}
+
+.search-hint {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.segmented {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.segmented button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.segmented button + button {
+  border-left: 1px solid var(--line-control);
+}
+
+.segmented button:hover {
+  background: var(--mint);
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--green);
+  color: #fff;
+}
+
+.segmented-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--mint);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--green);
+  text-align: center;
+}
+
+.course-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.course-grid > li {
+  display: flex;
+}
+
+.course-card {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 22px 24px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.course-card:hover {
+  border-color: var(--line-strong);
+}
+
+/* No transitions until the saved load has been applied (see CourseCard). */
+.course-card[data-live='false'],
+.course-card[data-live='false'] .btn,
+.course-card[data-live='false'] .course-status {
+  transition: none;
+}
+
+/* Selected state is carried by a solid edge and a check, not a tint: a tint at
+   this lightness is imperceptible (1.02:1 against white). */
+.course-card[data-enrolled='true'] {
+  border-color: var(--green-border);
+  background: var(--surface-selected);
+}
+
+.course-card[data-enrolled='true']::before {
+  content: '';
+  position: absolute;
+  inset: -1px auto -1px -1px;
+  width: 4px;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  background: var(--green);
+}
+
+.course-card[data-clash='true'] {
+  border-color: var(--rust-line);
+}
+
+.course-card[data-clash='true']::before {
+  background: var(--rust);
+}
+
+.course-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.course-name {
+  display: grid;
+  gap: 4px;
+  font-weight: 400;
+}
+
+.course-code {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+  color: var(--green);
+}
+
+.course-title {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.course-units {
+  flex: none;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.course-units span {
+  font-family: var(--font-mono);
+  color: var(--ink);
+}
+
+.course-meta {
+  display: grid;
+  gap: 6px;
+  margin-top: var(--space-4);
+  font-size: 13.5px;
+}
+
+.course-meta div {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: var(--space-2);
+}
+
+.course-meta dt {
+  color: var(--muted);
+}
+
+.course-meta dd {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.course-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: var(--space-4);
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.course-status[data-on='true'] {
+  color: var(--green);
+  font-weight: 500;
+}
+
+.status-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 2.5px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+}
+
+.course-conflict {
+  display: grid;
+  gap: 6px;
+  margin-top: var(--space-3);
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--rust-tint);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--rust);
+  animation: rise 0.25s var(--ease);
+}
+
+.course-conflict li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.course-conflict svg {
+  flex: none;
+  margin-top: 3px;
+}
+
+.course-conflict strong {
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+
+.card-foot {
+  margin-top: auto;
+  padding-top: var(--space-5);
+}
+
+.enroll {
+  width: 100%;
+  min-height: 48px;
+  justify-content: space-between;
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+  text-align: left;
+}
+
+.enroll:hover {
+  background: var(--green-hover);
+  border-color: var(--green-hover);
+}
+
+.enroll svg {
+  flex: none;
+  opacity: 0.9;
+}
+
+.enroll[data-enrolled='true'] {
+  border-color: var(--green-border);
+  background: var(--surface);
+  color: var(--green);
+}
+
+.enroll[data-enrolled='true']:hover {
+  border-color: var(--green);
+  background: var(--mint);
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: 48px var(--space-5);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: center;
+}
+
+.empty p {
+  font-size: 16px;
+}
+
+.empty p strong {
+  font-weight: 600;
+}
+
+.empty .empty-hint {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.empty .btn {
+  margin-top: var(--space-3);
+}
+
+/* ==========================================================================
+   Your week
+   One markup, two layouts: a time grid on wide screens, an agenda on phones.
+   ========================================================================== */
+
+.week {
+  margin-top: var(--space-8);
+  scroll-margin-top: 80px;
+}
+
+.week-grid {
+  --hour: 64px;
+  --head: 38px;
+  display: grid;
+  grid-template-columns: 52px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  padding: 0 var(--space-4) var(--space-4) 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.week-axis {
+  position: relative;
+  height: calc(var(--hours) * var(--hour));
+  margin-top: var(--head);
+}
+
+.week-axis span {
+  position: absolute;
+  top: calc(var(--at) * 1%);
+  right: 8px;
+  transform: translateY(-50%);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.week-day h3 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--head);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.week-track {
+  position: relative;
+  height: calc(var(--hours) * var(--hour));
+  border-left: 1px solid var(--line);
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--hour) - 1px),
+    var(--line) calc(var(--hour) - 1px),
+    var(--line) var(--hour)
+  );
+}
+
+.week-block {
+  position: absolute;
+  top: calc(var(--top) * 1%);
+  height: calc(var(--height) * 1%);
+  left: calc(var(--lane) / var(--lanes) * 100% + 2px);
+  width: calc(100% / var(--lanes) - 4px);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  overflow: hidden;
+  border-left: 3px solid var(--green);
+  border-radius: var(--radius-sm);
+  background: var(--mint);
+  font-size: 12px;
+  line-height: 1.3;
+  container-type: size;
+  animation: rise 0.25s var(--ease);
+}
+
+/* Overlapping classes get a hatch as well as a colour, so the clash survives
+   greyscale printing and colour-blindness. */
+.week-block[data-clash='true'] {
+  border-left-color: var(--rust);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--rust-tint) 0,
+    var(--rust-tint) 6px,
+    #f0ddd2 6px,
+    #f0ddd2 8px
+  );
+  color: var(--rust);
+}
+
+.week-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.week-head svg {
+  flex: none;
+}
+
+.week-code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--green);
+}
+
+.week-block[data-clash='true'] .week-code {
+  color: var(--rust);
+}
+
+.week-head,
+.week-time,
+.week-room {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.week-time,
+.week-room {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+/* In very narrow lanes the code matters more than the icon; the hatch and
+   border still mark the clash. */
+@container (max-width: 96px) {
+  .week-head svg {
+    display: none;
+  }
+}
+
+/* Detail appears only when the block is tall enough to hold it. */
+.week-title,
+.week-room,
+.week-clash-label {
+  display: none;
+}
+
+@container (min-height: 56px) {
+  .week-block[data-lanes='1'] .week-title {
+    display: block;
+  }
+}
+
+@container (min-height: 78px) {
+  .week-room {
+    display: block;
+  }
+}
+
+@container (min-height: 96px) {
+  .week-clash-label {
+    display: block;
+    font-weight: 600;
+  }
+}
+
+/* ==========================================================================
+   Undo toast
+   ========================================================================== */
+
+.toast {
+  position: fixed;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: calc(100% - 32px);
+  padding: 10px 10px 10px 18px;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: #fff;
+  font-size: 14px;
+  transform: translateX(-50%);
+  animation: toast-in 0.3s var(--ease);
+}
+
+.toast p {
+  margin-right: var(--space-2);
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: var(--space-8);
+  padding: var(--space-5) 0 var(--space-6);
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ==========================================================================
+   Motion: answers to actions only, nothing that plays on its own.
+   ========================================================================== */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+
+/* Below 1100px the columns get too narrow for two side-by-side classes, so the
+   week becomes an agenda: one block per class, grouped by day. */
+@media (max-width: 1099px) {
+  /* Week becomes an agenda: one block per class, grouped by day. */
+  .week-grid {
+    display: block;
+    padding: var(--space-2) var(--space-4) var(--space-4);
+  }
+
+  .week-axis,
+  .week-day[data-empty='true'] {
+    display: none;
+  }
+
+  .week-grid[data-empty='true'] {
+    display: none;
+  }
+
+  .week-day h3 {
+    justify-content: flex-start;
+    margin-top: var(--space-2);
+  }
+
+  .week-track {
+    display: grid;
+    gap: var(--space-2);
+    height: auto;
+    border-left: 0;
+    background: none;
+  }
+
+  .week-block {
+    position: static;
+    width: auto;
+    height: auto;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 2px var(--space-3);
+    padding: 10px 12px;
+    font-size: 14px;
+    container-type: normal;
+  }
+
+  .week-head {
+    grid-column: 1;
+  }
+
+  .week-title {
+    display: block;
+    grid-column: 2;
+  }
+
+  .week-time {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .week-room {
+    display: block;
+    grid-column: 2 / 4;
+    color: var(--muted);
+  }
+
+  .week-block[data-clash='true'] .week-room {
+    color: var(--rust);
+  }
+
+  .week-clash-label {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .course-grid {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+
+  .intro {
+    padding: var(--space-6) 0 var(--space-4);
+  }
+
+  .search-hint {
+    display: none;
+  }
+
+  .notice-list li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 760px) {
+  html {
+    scroll-padding-top: 120px;
+  }
+
+  .catalog,
+  .week {
+    scroll-margin-top: 110px;
+  }
+
+  .nav {
+    min-height: 60px;
+  }
+
+  .nav nav {
+    gap: var(--space-4);
+  }
+
+  .load-bar-inner {
+    flex-wrap: wrap;
+    gap: 2px var(--space-3);
+    min-height: 0;
+    padding-block: 8px;
+  }
+
+  .load-figures {
+    order: 1;
+  }
+
+  .load-actions {
+    order: 2;
+  }
+
+  .load-message {
+    order: 3;
+    flex-basis: 100%;
+    font-size: 13px;
+  }
+
+  .tools {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .search {
+    width: 100%;
+  }
+
+  /* 16px keeps iOS Safari from zooming the page when the field is focused. */
+  .search input {
+    font-size: 16px;
+  }
+
+  .segmented {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .segmented button {
+    justify-content: center;
+  }
+
+  .section-head {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .course-card {
+    padding: 20px 20px 18px;
+  }
+
+  .notice {
+    padding: var(--space-4);
+  }
+
+  .notice-actions {
+    flex-wrap: wrap;
+  }
+
+  .footer {
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-top: var(--space-7);
+  }
+
+  .toast {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .landing h1,
+  .status-page h1 {
+    font-size: clamp(40px, 12.5vw, 64px);
+  }
+
+  .landing-copy {
+    font-size: 16px;
+  }
+
+  .landing::after {
+    top: 42vh;
+    right: -45vw;
+    width: 90vw;
+    height: 90vw;
+  }
+}
+
+@media (max-width: 420px) {
+  .load-total {
+    font-size: 20px;
+  }
+
+  .load-count {
+    font-size: 13px;
+  }
+
+  .wordmark {
+    font-size: 14px;
+  }
+
+  .wordmark-mark {
+    display: none;
+  }
+
+  .primary-link {
+    gap: 12px;
+    padding-inline: 16px;
+  }
+
+  .primary-link-meta {
+    padding-left: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
