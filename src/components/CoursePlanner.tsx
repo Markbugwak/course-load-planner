@@ -140,8 +140,15 @@ export default function CoursePlanner({ courses }: CoursePlannerProps) {
             <div className="empty">
               <p>{query.trim() ? 'None of the matching courses are in your load.' : 'Your load is empty.'}</p>
               <p className="empty-hint">Enroll in a course and it will be listed here.</p>
-              <button type="button" className="btn btn-outline" onClick={() => setView('all')}>
-                Show all courses
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => {
+                  setQuery('');
+                  setView('all');
+                }}
+              >
+                Reset filters
               </button>
             </div>
           )}
