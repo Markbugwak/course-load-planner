@@ -4,24 +4,56 @@
    ========================================================================== */
 
 :root {
-  /* Colour. Every text/background pair below meets WCAG AA (4.5:1) or better:
-     muted is 5.14:1 on paper and 5.63:1 on white. */
-  --ink: #202a26;
-  --muted: #5f6a64;
-  --paper: #f5f5f0;
+  /* ---------------------------------------------------------------------
+     CIT–U palette: maroon, gold, black and white.
+     Every text/background pair used in this file meets WCAG AA (4.5:1) or
+     better, and every non-text control edge meets 3:1 (WCAG 1.4.11):
+       ink #17110E on white 18.70:1   muted #6B5D55 on paper 6.07:1
+       brand #7A1225 on white 10.82:1   alert #8A5B00 on white 5.87:1
+       control edge #7E6E63 on white 4.89:1
+     Gold is never used as body text on white (1.84:1); it is a fill and an
+     accent, and as text it only ever sits on maroon or black.
+     --------------------------------------------------------------------- */
+
+  /* Brand — CIT–U maroon */
+  --maroon: #7a1225;
+  --maroon-deep: #4a0a14;
+  --maroon-bright: #a3172f;
+  --maroon-tint: #f9eaec;
+  --maroon-line: #e3c4ca;
+
+  /* Brand — CIT–U gold */
+  --gold: #e8b93b;
+  --gold-bright: #f0c64b;
+  --gold-deep: #8a5b00; /* the only gold dark enough to read as text on white */
+  --gold-tint: #fdf4df;
+  --gold-line: #e3c88a;
+
+  /* Semantic aliases used throughout the stylesheet */
+  --brand: var(--maroon);
+  --brand-hover: #5c0d1b;
+  --brand-border: #c9939c;
+  --brand-dot: var(--maroon-bright);
+  --brand-tint: var(--maroon-tint);
+  --alert: var(--gold-deep);
+  --alert-tint: var(--gold-tint);
+  --alert-line: var(--gold-line);
+
+  /* Neutrals */
+  --black: #17110e;
+  --ink: #17110e;
+  --muted: #6b5d55;
+  --paper: #fcfaf7;
   --surface: #ffffff;
-  --surface-selected: #fbfdfb;
-  --line: #dce1da;
-  --line-strong: #b9c3bb;
-  --line-control: #818c85; /* 3.49:1 on white, 3.19:1 on paper: form-control edges (WCAG 1.4.11) */
-  --green: #174c3d;
-  --green-hover: #0e382c;
-  --green-border: #7fa694;
-  --green-dot: #27805d;
-  --mint: #e3eee7;
-  --rust: #8a3f1d; /* 6.83:1 on paper, 7.47:1 on white */
-  --rust-tint: #f7ede7;
-  --rust-line: #d9b3a1;
+  --surface-selected: #fffbf0;
+  --line: #e7dfd6;
+  --line-strong: #cdbfb2;
+  --line-control: #7e6e63; /* 4.89:1 on white, 4.69:1 on paper (WCAG 1.4.11) */
+
+  /* Elevation */
+  --shadow-sm: 0 1px 2px rgba(23, 17, 14, 0.06), 0 1px 3px rgba(23, 17, 14, 0.04);
+  --shadow-md: 0 2px 4px rgba(23, 17, 14, 0.06), 0 8px 20px -8px rgba(74, 10, 20, 0.18);
+  --shadow-lg: 0 4px 8px rgba(23, 17, 14, 0.08), 0 20px 44px -16px rgba(74, 10, 20, 0.28);
 
   /* Type */
   --font-sans: 'DM Sans Variable', 'DM Sans', Arial, sans-serif;
@@ -95,16 +127,18 @@ ol {
 }
 
 ::selection {
-  background: var(--mint);
-  color: var(--green);
+  background: var(--brand-tint);
+  color: var(--brand);
 }
 
 /* One focus treatment for the whole app, in the brand colour rather than the
    browser default, so it is never mistaken for a rendering artefact. */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--green);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
   border-radius: 2px;
+  /* Gold halo so the ring is visible against the maroon nav band too. */
+  box-shadow: 0 0 0 5px var(--gold-tint);
 }
 
 [tabindex='-1']:focus {
@@ -141,9 +175,10 @@ ol {
   z-index: 50;
   padding: 10px 14px;
   border-radius: var(--radius-sm);
-  background: var(--green);
-  color: #fff;
+  background: var(--gold);
+  color: var(--maroon-deep);
   font-size: 14px;
+  font-weight: 600;
   transform: translateY(-200%);
 }
 
@@ -196,14 +231,14 @@ ol {
 }
 
 .btn-outline {
-  border-color: var(--green-border);
+  border-color: var(--brand-border);
   background: var(--surface);
-  color: var(--green);
+  color: var(--brand);
 }
 
 .btn-outline:hover {
-  border-color: var(--green);
-  background: var(--mint);
+  border-color: var(--brand);
+  background: var(--brand-tint);
 }
 
 .btn-toast {
@@ -276,7 +311,7 @@ ol {
   font-family: var(--font-serif);
   font-style: italic;
   font-weight: 500;
-  color: var(--green);
+  color: var(--gold-deep);
 }
 
 .landing-copy,
@@ -296,7 +331,7 @@ ol {
   padding: 15px 20px;
   border: 0;
   border-radius: var(--radius-sm);
-  background: var(--green);
+  background: var(--brand);
   color: #fff;
   font-family: var(--font-sans);
   font-size: 15px;
@@ -308,7 +343,7 @@ ol {
 }
 
 .primary-link:hover {
-  background: var(--green-hover);
+  background: var(--brand-hover);
 }
 
 .primary-link:active {
@@ -342,7 +377,10 @@ ol {
    ========================================================================== */
 
 .nav-band {
-  border-bottom: 1px solid var(--line);
+  background:
+    linear-gradient(100deg, var(--maroon-deep) 0%, var(--maroon) 52%, #2a0710 100%);
+  border-bottom: 3px solid var(--gold);
+  box-shadow: var(--shadow-sm);
 }
 
 .nav {
@@ -361,16 +399,18 @@ ol {
   font-size: 15px;
   font-weight: 600;
   letter-spacing: 0.005em;
+  color: #fff;
 }
 
 .wordmark-mark {
   padding: 4px 7px;
-  border: 1px solid var(--green);
+  border: 1px solid var(--gold);
   border-radius: var(--radius-sm);
+  background: rgba(232, 185, 59, 0.14);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 500;
-  color: var(--green);
+  color: var(--gold-bright);
 }
 
 .nav nav {
@@ -383,7 +423,7 @@ ol {
   align-items: center;
   min-height: 44px;
   font-size: 14px;
-  color: var(--muted);
+  color: #f3dfe2;
   text-decoration: underline;
   text-decoration-color: transparent;
   text-underline-offset: 5px;
@@ -393,8 +433,8 @@ ol {
 }
 
 .nav nav a:hover {
-  color: var(--ink);
-  text-decoration-color: currentColor;
+  color: #fff;
+  text-decoration-color: var(--gold);
 }
 
 /* ==========================================================================
@@ -405,8 +445,9 @@ ol {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: var(--paper);
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
+  box-shadow: 0 6px 18px -14px rgba(23, 17, 14, 0.5);
 }
 
 .load-bar-inner {
@@ -434,7 +475,7 @@ ol {
 
 .load-total[data-level='over'],
 .load-message[data-level='over'] {
-  color: var(--rust);
+  color: var(--alert);
 }
 
 .load-of {
@@ -475,18 +516,18 @@ ol {
   gap: 6px;
   min-height: 40px;
   padding: 0 12px;
-  border: 1px solid var(--rust-line);
+  border: 1px solid var(--alert-line);
   border-radius: var(--radius-sm);
-  background: var(--rust-tint);
+  background: var(--alert-tint);
   font-size: 13px;
   font-weight: 500;
-  color: var(--rust);
+  color: var(--alert);
   white-space: nowrap;
   transition: border-color 0.18s ease;
 }
 
 .load-flag:hover {
-  border-color: var(--rust);
+  border-color: var(--alert);
 }
 
 .load-meter {
@@ -498,14 +539,14 @@ ol {
   display: block;
   height: 100%;
   width: var(--load, 0%);
-  background: var(--green);
+  background: linear-gradient(90deg, var(--maroon) 0%, var(--gold) 100%);
   transition:
     width 0.45s var(--ease),
     background-color 0.25s ease;
 }
 
 .load-meter[data-level='over'] span {
-  background: var(--rust);
+  background: var(--alert);
 }
 
 /* ==========================================================================
@@ -535,10 +576,10 @@ ol {
   max-width: 68ch;
   margin-top: var(--space-4);
   padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--green-border);
+  border: 1px solid var(--gold-line);
+  border-left: 3px solid var(--gold);
   border-radius: var(--radius-sm);
-  background: var(--surface);
+  background: var(--gold-tint);
   color: var(--muted);
   font-size: 13px;
   line-height: 1.6;
@@ -562,9 +603,22 @@ ol {
 }
 
 .section-head h2 {
+  position: relative;
+  padding-left: 14px;
   font-size: 22px;
   font-weight: 600;
   letter-spacing: -0.02em;
+}
+
+.section-head h2::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.18em;
+  bottom: 0.18em;
+  width: 4px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--gold) 0%, var(--maroon) 100%);
 }
 
 .section-note {
@@ -576,10 +630,10 @@ ol {
 .notice {
   margin-bottom: var(--space-6);
   padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--rust-line);
-  border-left: 3px solid var(--rust);
+  border: 1px solid var(--alert-line);
+  border-left: 3px solid var(--alert);
   border-radius: var(--radius);
-  background: var(--rust-tint);
+  background: var(--alert-tint);
   color: var(--ink);
   animation: rise 0.28s var(--ease);
 }
@@ -590,7 +644,7 @@ ol {
   gap: 8px;
   font-size: 16px;
   font-weight: 600;
-  color: var(--rust);
+  color: var(--alert);
 }
 
 .notice-list {
@@ -671,7 +725,7 @@ ol {
 }
 
 .catalog-select:focus-within {
-  outline: 2px solid var(--green);
+  outline: 2px solid var(--brand);
   outline-offset: 1px;
 }
 
@@ -695,8 +749,8 @@ ol {
 /* The field's focus ring lives on the wrapper so it surrounds the control,
    which is the only visible indication of a focused search box. */
 .search:focus-within {
-  border-color: var(--green);
-  outline: 2px solid var(--green);
+  border-color: var(--brand);
+  outline: 2px solid var(--brand);
   outline-offset: 1px;
 }
 
@@ -749,8 +803,8 @@ ol {
 }
 
 .search-clear:hover {
-  background: var(--mint);
-  color: var(--green);
+  background: var(--brand-tint);
+  color: var(--brand);
 }
 
 .search-hint {
@@ -800,11 +854,11 @@ ol {
 }
 
 .segmented button:hover {
-  background: var(--mint);
+  background: var(--brand-tint);
 }
 
 .segmented button[aria-pressed='true'] {
-  background: var(--green);
+  background: var(--brand);
   color: #fff;
 }
 
@@ -812,10 +866,10 @@ ol {
   min-width: 20px;
   padding: 1px 6px;
   border-radius: 10px;
-  background: var(--mint);
+  background: var(--brand-tint);
   font-family: var(--font-mono);
   font-size: 12px;
-  color: var(--green);
+  color: var(--brand);
   text-align: center;
 }
 
@@ -838,13 +892,18 @@ ol {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
+  box-shadow: var(--shadow-sm);
   transition:
     border-color 0.2s ease,
-    background-color 0.2s ease;
+    background-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s var(--ease);
 }
 
 .course-card:hover {
-  border-color: var(--line-strong);
+  border-color: var(--brand-border);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
 }
 
 /* No transitions until the saved load has been applied (see CourseCard). */
@@ -857,8 +916,9 @@ ol {
 /* Selected state is carried by a solid edge and a check, not a tint: a tint at
    this lightness is imperceptible (1.02:1 against white). */
 .course-card[data-enrolled='true'] {
-  border-color: var(--green-border);
+  border-color: var(--brand-border);
   background: var(--surface-selected);
+  box-shadow: var(--shadow-md);
 }
 
 .course-card[data-enrolled='true']::before {
@@ -867,15 +927,15 @@ ol {
   inset: -1px auto -1px -1px;
   width: 4px;
   border-radius: var(--radius-sm) 0 0 var(--radius-sm);
-  background: var(--green);
+  background: linear-gradient(180deg, var(--gold) 0%, var(--maroon) 100%);
 }
 
 .course-card[data-clash='true'] {
-  border-color: var(--rust-line);
+  border-color: var(--alert-line);
 }
 
 .course-card[data-clash='true']::before {
-  background: var(--rust);
+  background: var(--alert);
 }
 
 .course-top {
@@ -897,7 +957,7 @@ ol {
   font-weight: 500;
   letter-spacing: 0.01em;
   line-height: 1.15;
-  color: var(--green);
+  color: var(--brand);
 }
 
 .course-title {
@@ -956,8 +1016,35 @@ ol {
 }
 
 .course-status[data-on='true'] {
-  color: var(--green);
+  color: var(--brand);
   font-weight: 500;
+}
+
+/* The lecture deck's bonus badge, extended: it names the course's own
+   contribution to the load as well as flipping on with enrollment. */
+.active-load {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.active-load-badge {
+  padding: 3px 10px;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--maroon-deep); /* 8.50:1 on gold */
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.active-load-units {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .status-dot {
@@ -975,10 +1062,10 @@ ol {
   margin-top: var(--space-3);
   padding: 10px 12px;
   border-radius: var(--radius-sm);
-  background: var(--rust-tint);
+  background: var(--alert-tint);
   font-size: 13px;
   line-height: 1.5;
-  color: var(--rust);
+  color: var(--alert);
   animation: rise 0.25s var(--ease);
 }
 
@@ -1007,15 +1094,16 @@ ol {
   width: 100%;
   min-height: 48px;
   justify-content: space-between;
-  border-color: var(--green);
-  background: var(--green);
+  border-color: var(--brand);
+  background: var(--brand);
   color: #fff;
   text-align: left;
 }
 
 .enroll:hover {
-  background: var(--green-hover);
-  border-color: var(--green-hover);
+  background: var(--brand-hover);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
 }
 
 .enroll svg {
@@ -1024,14 +1112,14 @@ ol {
 }
 
 .enroll[data-enrolled='true'] {
-  border-color: var(--green-border);
+  border-color: var(--brand-border);
   background: var(--surface);
-  color: var(--green);
+  color: var(--brand);
 }
 
 .enroll[data-enrolled='true']:hover {
-  border-color: var(--green);
-  background: var(--mint);
+  border-color: var(--brand);
+  background: var(--brand-tint);
 }
 
 .empty {
@@ -1134,9 +1222,9 @@ ol {
   gap: 1px;
   padding: 6px 8px;
   overflow: hidden;
-  border-left: 3px solid var(--green);
+  border-left: 3px solid var(--brand);
   border-radius: var(--radius-sm);
-  background: var(--mint);
+  background: var(--brand-tint);
   font-size: 12px;
   line-height: 1.3;
   container-type: size;
@@ -1146,15 +1234,15 @@ ol {
 /* Overlapping classes get a hatch as well as a colour, so the clash survives
    greyscale printing and colour-blindness. */
 .week-block[data-clash='true'] {
-  border-left-color: var(--rust);
+  border-left-color: var(--alert);
   background: repeating-linear-gradient(
     135deg,
-    var(--rust-tint) 0,
-    var(--rust-tint) 6px,
-    #f0ddd2 6px,
-    #f0ddd2 8px
+    var(--alert-tint) 0,
+    var(--alert-tint) 6px,
+    #f3e6c2 6px,
+    #f3e6c2 8px
   );
-  color: var(--rust);
+  color: var(--alert);
 }
 
 .week-head {
@@ -1171,11 +1259,11 @@ ol {
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 500;
-  color: var(--green);
+  color: var(--brand);
 }
 
 .week-block[data-clash='true'] .week-code {
-  color: var(--rust);
+  color: var(--alert);
 }
 
 .week-head,
@@ -1240,10 +1328,12 @@ ol {
   gap: var(--space-3);
   max-width: calc(100% - 32px);
   padding: 10px 10px 10px 18px;
+  border: 1px solid var(--gold);
   border-radius: var(--radius);
-  background: var(--ink);
+  background: var(--maroon-deep);
   color: #fff;
   font-size: 14px;
+  box-shadow: var(--shadow-lg);
   transform: translateX(-50%);
   animation: toast-in 0.3s var(--ease);
 }
@@ -1257,10 +1347,12 @@ ol {
   justify-content: space-between;
   gap: var(--space-4);
   margin-top: var(--space-8);
-  padding: var(--space-5) 0 var(--space-6);
-  border-top: 1px solid var(--line);
+  margin-inline: calc(var(--pad-shell) * -1);
+  padding: var(--space-5) var(--pad-shell) var(--space-6);
+  border-top: 3px solid var(--gold);
+  background: var(--black);
   font-size: 13px;
-  color: var(--muted);
+  color: #d8cdd0;
 }
 
 /* ==========================================================================
@@ -1349,7 +1441,7 @@ ol {
   }
 
   .week-block[data-clash='true'] .week-room {
-    color: var(--rust);
+    color: var(--alert);
   }
 
   .week-clash-label {

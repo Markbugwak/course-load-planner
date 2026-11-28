@@ -1,27 +1,32 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { Children, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Course } from '@/data/courses';
 import { STANDARD_LOAD_UNITS } from '@/data/courses';
 import { clearLoad, restoreLoad, useStudyLoad } from '@/lib/enrollment';
 import { buildWeek, countClashes, findConflicts, listClashes, summarize } from '@/lib/schedule';
 import { matchesQuery } from '@/lib/search';
 import ConflictNotice from './ConflictNotice';
-import CourseCard from './CourseCard';
 import SearchField from './SearchField';
 import StudyLoadBar from './StudyLoadBar';
 import WeekSchedule from './WeekSchedule';
 
 export interface CoursePlannerProps {
   courses: Course[];
+  /**
+   * The `<CourseCard>` elements the server page already rendered with `.map()`.
+   * The planner is a view controller: it decides which of them to show and in
+   * what order, but it never builds them itself.
+   */
+  children: ReactNode;
 }
 
 type View = 'all' | 'enrolled';
 type DayFilter = 'any' | 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat';
 type SortOrder = 'code' | 'title' | 'units' | 'time';
 
-export default function CoursePlanner({ courses }: CoursePlannerProps) {
+export default function CoursePlanner({ courses, children }: CoursePlannerProps) {
   const [query, setQuery] = useState('');
   const [view, setView] = useState<View>('all');
   const [dayFilter, setDayFilter] = useState<DayFilter>('any');
@@ -41,6 +46,16 @@ export default function CoursePlanner({ courses }: CoursePlannerProps) {
   const clashes = useMemo(() => listClashes(courses, ids), [courses, ids]);
   const week = useMemo(() => buildWeek(courses, ids, conflicts), [courses, ids, conflicts]);
   const clashCount = countClashes(conflicts);
+
+  /**
+   * Slot the server-rendered cards by course id. `children` arrives in the same
+   * order as `courses` because the page maps that array in order, so position
+   * alone identifies a card — no key parsing, no duplicated rendering.
+   */
+  const cards = useMemo(() => {
+    const rendered = Children.toArray(children);
+    return new Map(courses.map((course, index) => [course.id, rendered[index]]));
+  }, [children, courses]);
 
   const matches = useMemo(() => courses.filter((course) => matchesQuery(course, query)), [courses, query]);
   const filtered = useMemo(() => matches.filter((course) => dayFilter === 'any' || course.meeting.days.includes(dayFilter)), [matches, dayFilter]);
@@ -157,9 +172,7 @@ export default function CoursePlanner({ courses }: CoursePlannerProps) {
           {visible.length > 0 && (
             <ul className="course-grid">
               {visible.map((course) => (
-                <li key={course.id}>
-                  <CourseCard course={course} conflicts={conflicts.get(course.id) ?? []} />
-                </li>
+                <li key={course.id}>{cards.get(course.id)}</li>
               ))}
             </ul>
           )}

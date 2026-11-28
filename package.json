@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:static": "NEXT_STATIC_EXPORT=1 next build",
+    "build:pages": "NEXT_STATIC_EXPORT=1 BASE_PATH=/course-load-planner next build",
     "start": "next start",
     "check": "node --experimental-strip-types scripts/check.mjs",
     "test": "npm run check",
