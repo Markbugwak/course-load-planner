@@ -1507,6 +1507,11 @@ ol {
     font-size: 13px;
   }
 
+  /* Keep a little more usable width on the smallest phones. */
+  .shell {
+    padding-inline: 16px;
+  }
+
   .wordmark {
     font-size: 14px;
   }
