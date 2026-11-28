@@ -86,6 +86,9 @@ export default function CoursePlanner({ courses }: CoursePlannerProps) {
             Choose the courses you plan to take this semester. Your load is saved on this device, and
             classes that overlap are flagged as you go.
           </p>
+          <p className="data-note" role="note">
+            <strong>Sample schedule:</strong> course offerings, sections, rooms, and meeting times are illustrative. Confirm official details with CIT–U before planning your enrolment.
+          </p>
         </section>
 
         <ConflictNotice clashes={clashes} />
