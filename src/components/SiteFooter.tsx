@@ -67,9 +67,9 @@ export default function SiteFooter() {
 
       <div className="shell footer-legal">
         <p>
-          Course codes and units are reproduced from {CURRICULUM_SOURCE_NOTE}. The 3Y1 timetable
-          entries shown here come from the official schedule you provided; other meeting details
-          remain placeholders until available.
+          Course codes and units are reproduced from {CURRICULUM_SOURCE_NOTE}. Timetable entries
+          may not match your school's current offerings or academic year; confirm the details with
+          your school.
         </p>
         <p className="footer-built">Next.js 16 · React 19 · No UI framework</p>
       </div>

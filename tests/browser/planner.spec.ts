@@ -204,7 +204,7 @@ test('the provided 3Y1 official schedule renders timed maroon blocks', async ({ 
   await expect(es).toHaveCount(2);
   await expect(es.first()).toHaveCSS('background-color', 'rgb(122, 18, 37)');
   await expect(es.nth(1)).toHaveCSS('background-color', 'rgb(232, 185, 59)');
-  await expect(page.getByText('ES032 is placed in this term as requested.')).toBeVisible();
+  await expect(page.locator('.intro-copy')).toContainText('Timetable details may vary by school and academic year.');
 });
 
 test('an unscheduled course is not drawn on the grid but still counts', async ({ page }) => {
