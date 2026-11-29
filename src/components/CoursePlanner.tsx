@@ -244,13 +244,7 @@ export default function CoursePlanner({ children }: CoursePlannerProps) {
             Course <em>load.</em>
           </h1>
           <p className="intro-copy">
-            {term.label} curriculum. {hasAnySchedule ? 'Meeting times are loaded from your schedule.' : 'Rooms and meeting times to be announced.'}
-          </p>
-          <p className="data-note" role="note">
-            Subjects and units come from the CIT-U BS Computer Engineering curriculum (2018-2019).
-            {termId === 'y3-s1'
-              ? ' The current-term meetings shown here are from the official schedule you provided; ES032 is placed in this term as requested.'
-              : ' Schedule details not shown here remain TBA.'}
+            {term.label} curriculum. Timetable details may vary by school and academic year.
           </p>
         </section>
 

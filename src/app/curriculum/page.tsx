@@ -188,8 +188,8 @@ export default function CurriculumPage() {
         <p className="data-note" role="note">
           <strong>Source:</strong> Cebu Institute of Technology – University, {CURRICULUM_COLLEGE},{' '}
           {CURRICULUM_DEGREE} curriculum sheet, AY {CURRICULUM_YEAR}. Subject codes, titles, hours,
-          units and prerequisites are reproduced from that sheet. Meeting times, rooms and sections
-          are not published on it, so anywhere this planner shows them they remain illustrative.
+          units and prerequisites are reproduced from that sheet. Timetable entries are separate
+          and may not match your school's current offerings or academic year.
         </p>
 
       </div>

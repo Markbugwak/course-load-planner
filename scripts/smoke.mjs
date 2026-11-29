@@ -77,10 +77,10 @@ try {
   check('unscheduled courses print the time placeholder', html.includes('TBA'));
   check('unscheduled courses print the room placeholder', html.includes('GLE--- - H-'));
   check('the elective slot lists its options', html.includes('CPEPE361/SD'));
-  check('the planner states where its subjects come from',
-    html.includes('CIT-U BS Computer Engineering curriculum (2018-2019)'));
-  check('the planner says remaining schedule details are TBA',
-    html.includes('Schedule details not shown here remain TBA.'));
+  check('the planner warns timetable details may vary by school and year',
+    html.includes('Timetable details may vary by school and academic year.'));
+  check('the planner avoids user-specific schedule attribution',
+    !html.includes('you provided') && !html.includes('placed in this term as requested'));
   check('the footer names the curriculum year',
     html.includes('Curriculum Year 2018 - 2019, BS Computer Engineering, CIT-U'));
 
